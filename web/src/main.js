@@ -72,7 +72,6 @@ function raceTick(dt) {
 // ---------- phim intro chạy trực tiếp trong game
 let score = null;
 async function playIntro() {
-  if (!CUES.length) return race();
   audio.unlock(); ui.hideAll(); ui.intro(); mode = 'wait'; W.post.params.fade = 1; W.render(.016);
   try { score ??= await renderIntroScore(DURATION, CUES); } catch { score = null; }
   if (mode !== 'wait') return; audio.music('intro'); director ??= createDirector(W); director.start(); introT = 0; mode = 'intro'; last = performance.now(); if (score) stopScore = audio.playBuffer(score, 0);
