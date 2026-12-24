@@ -18,7 +18,7 @@ let fav = clamp(+store.get('fav', 0) || 0, 0, 11), wins = parse('wins', []), loo
 const ui = createUI({ roster: ROSTER, weathers: pairs(WEATHERS), winds: pairs(WINDS), hours: pairs(HOURS), views: VIEWS, catalog: CATALOG, swatches: SILKS.map((s) => [hex(s.a), hex(s.b)]) }, {
   start: () => { audio.unlock(); race(); }, restart: () => race(), title: () => title(), stable: () => stable(), intro: () => playIntro(), skipIntro: () => endIntro(),
   pause: () => { if (mode === 'race') { mode = 'pause'; audio.pause(true); } }, resume: () => { if (mode === 'pause') { mode = 'race'; audio.pause(false); last = performance.now(); } },
-  mute: (b) => audio.mute(b), quality: (q) => setQuality(q), tick: (k) => audio.tick(k), pick, follow, drag: (x, y) => { if (mode === 'stable') { show.yaw -= x * .008; show.pitch = clamp(show.pitch + y * .004, -.1, .9); show.idle = 4; } else { if (cams.view !== 'free') pick('view', 'free'); cams.drag(x, y); } },
+  closeup: (b) => { show.head = b; }, mute: (b) => audio.mute(b), quality: (q) => setQuality(q), tick: (k) => audio.tick(k), pick, follow, drag: (x, y) => { if (mode === 'stable') { show.yaw -= x * .008; show.pitch = clamp(show.pitch + y * .004, -.1, .9); show.idle = 4; } else { if (cams.view !== 'free') pick('view', 'free'); cams.drag(x, y); } },
   zoom: (k) => { if (mode === 'stable') show.r = clamp(show.r * k, 2.4, 9); else { if (cams.view !== 'free') pick('view', 'free'); cams.zoom(k); } },
   random: () => dress({ ...Object.fromEntries(CATALOG.map(([k, , l]) => [k, Math.random() * l.length | 0])), sw: Math.random() * SILKS.length | 0 }), plain: () => { delete looks[fav]; dress(); }, swatch: (i) => dress({ sw: i }),
 });
@@ -28,6 +28,7 @@ function pick(k, v) {
   if (k in env) { env[k] = v; store.set('env', JSON.stringify(env)); ui.mark(k, v); W.setEnv({ [k]: v }); }
   else if (k === 'view') { cams.set(v); ui.mark('view', v); }
   else if (k === 'rate') { const L = RATES.map((r) => +r[0]); setRate(v === 'toggle' ? (rate ? 0 : rateWas || 1) : v === 'up' || v === 'down' ? L[clamp(L.indexOf(rate) + (v === 'up' ? 1 : -1), 0, L.length - 1)] : +v); }
+  else if (k === 'w-mane') dress({ mane: +v, hair: 0 });            // chọn lại bờm thì bỏ kiểu tóc dựng
   else if (k.startsWith('w-')) dress({ [k.slice(2)]: +v });
 }
 function setRate(r) { if (rate) rateWas = rate; rate = r; ui.mark('rate', r); }
@@ -36,13 +37,13 @@ function follow(i) { fav = i; store.set('fav', i); W.sim.follow(i); ui.follow(i,
 // ---------- trang trí: mỗi con nhớ bộ đồ riêng
 const wearOf = (i) => { const o = looks[i] || {}, s = SILKS[o.sw ?? i]; return { ...wearDefault(i, SILKS[i]), ...o, a: s.a, b: s.b, c: s.c }; };
 function dress(o) { if (o) { looks[fav] = { ...looks[fav], ...o }; } if (o !== null) store.set('looks', JSON.stringify(looks)); const w = wearOf(fav); if (o !== null) W.horses.wear(fav, w); ui.stable(fav, w, wins[fav] ? `Đã thắng ${wins[fav]} cuộc` : COATS[fav].desc || 'Chưa thắng cuộc nào', looks[fav]?.sw ?? fav); }
-const show = { yaw: 1.1, pitch: .12, r: 4.6, idle: 0, i: -1 };
+const show = { yaw: 1.1, pitch: .12, r: 4.6, idle: 0, i: -1, head: true, k: 1 };          // head: đang ở tab tóc thì máy quay lại gần đầu cổ
 function stable() {
   mode = 'stable'; stopScore?.(); stopScore = null; audio.pause(false); audio.music('title'); W.setup(seed); W.setEnv(env, true); W.pose(0, false); Object.assign(W.post.params, { letterbox: 0, fade: 0, speed: 0 }); W.sim.follow(fav); dress(null); show.i = -1; W.post.cut(); last = performance.now();
 }
 function stableTick(dt) {                                             // con được chọn đứng trước hàng chuồng xuất phát
   const w = [], f = frame(20), i = fav, tall = innerHeight > innerWidth, C = W.camera; if (show.i !== i) { W.pose(0, false); show.i = i; } toWorld(20, 0, 0, w); W.horses.setPose(i, { x: w[0], y: w[1], z: w[2], yaw: f.yaw, pitch: f.pitch, speed: 0, vd: 0, h: 0, state: 'stall', stumble: 0, burst: 0, mud: 0, look: .25 * Math.sin(W.time * .4) });
-  show.idle -= dt; if (show.idle < 0) show.yaw += dt * .12; const r = show.r * (tall ? 1.6 : 1), c = Math.cos(show.pitch), x = w[0] + Math.sin(show.yaw) * c * r, z = w[2] + Math.cos(show.yaw) * c * r; C.position.set(x, Math.max(w[1] + .25, w[1] + 1.25 + Math.sin(show.pitch) * r), z); C.up.set(0, 1, 0); C.fov = tall ? 54 : 44; C.lookAt(w[0], w[1] + 1.22, w[2]);
+  show.idle -= dt; if (show.idle < 0) show.yaw += dt * .12; show.k += ((show.head ? 1 : 0) - show.k) * Math.min(1, dt * 5); const hk = show.k, r = show.r * (tall ? 1.6 : 1) * (1 - .34 * hk), fx = Math.sin(f.yaw) * .85 * hk, fz = Math.cos(f.yaw) * .85 * hk, c = Math.cos(show.pitch), x = w[0] + Math.sin(show.yaw) * c * r, z = w[2] + Math.cos(show.yaw) * c * r; C.position.set(x + fx, Math.max(w[1] + .25, w[1] + 1.25 + .5 * hk + Math.sin(show.pitch) * r), z + fz); C.up.set(0, 1, 0); C.fov = tall ? 54 : 44; C.lookAt(w[0] + fx, w[1] + 1.22 + .5 * hk, w[2] + fz);
   if (tall) C.rotateX(-.17); else C.rotateY(-.10); Object.assign(W.post.params, { focus: r, aperture: .12, speed: 0 }); W.update(dt, 20); W.render(dt);
 }
 

@@ -4,14 +4,17 @@ import * as THREE from 'three';
 import bytes from '../public/models/decor.glb';
 
 /** Danh mục cho giao diện: [khoá, tên nhóm, tên từng món]. Số thứ tự món = giá trị lưu trong wear. */
+import { STYLES, DYES } from './hair.js';
 export const CATALOG = [
   ['back', 'Trên lưng', ['Để trần', 'Yên', 'Chăn số', 'Áo choàng', 'Yên và đèn lồng']],
   ['head', 'Trên đầu', ['Để trần', 'Dây cương', 'Lông vũ', 'Vòng hoa']],
   ['neck', 'Quanh cổ', ['Để trần', 'Chuông đồng', 'Khăn lụa', 'Vòng hoa']],
   ['mane', 'Bờm', ['Bờm gốc', 'Bờm bay', 'Bờm dài', 'Tết bím']],
   ['paint', 'Vẽ thân', ['Không vẽ', 'Vằn chiến', 'Xoáy ốc', 'Ngôi sao', 'Tia chớp']],
-  ['wrap', 'Chân', ['Để trần', 'Băng chân']]];
-const LOOKS = [[4, 1, 0, 1, 0, 1], [0, 0, 1, 2, 4, 0], [3, 2, 0, 1, 0, 0], [2, 1, 0, 1, 0, 1], [0, 3, 3, 3, 2, 0], [1, 1, 2, 1, 0, 1], [0, 0, 0, 1, 1, 0], [2, 2, 0, 1, 0, 1], [0, 1, 1, 0, 0, 1], [3, 1, 2, 2, 0, 0], [0, 3, 0, 2, 3, 0], [4, 2, 1, 3, 0, 1]];
+  ['wrap', 'Chân', ['Để trần', 'Băng chân']],
+  ['hair', 'Kiểu tóc', STYLES],
+  ['dye', 'Màu nhuộm', DYES]];
+const LOOKS = [[4, 1, 0, 1, 0, 1, 1, 6], [0, 0, 1, 2, 4, 0, 0, 0], [3, 2, 0, 1, 0, 0, 3, 1], [2, 1, 0, 1, 0, 1, 0, 0], [0, 3, 3, 3, 2, 0, 2, 2], [1, 1, 2, 1, 0, 1, 0, 0], [0, 0, 0, 1, 1, 0, 4, 4], [2, 2, 0, 1, 0, 1, 0, 0], [0, 1, 1, 0, 0, 1, 5, 3], [3, 1, 2, 2, 0, 0, 1, 5], [0, 3, 0, 2, 3, 0, 6, 0], [4, 2, 1, 3, 0, 1, 3, 2]];
 /** Bộ đồ có sẵn của con i, màu lấy theo màu đội. */
 export const wearDefault = (i, s) => ({ ...Object.fromEntries(CATALOG.map(([k], q) => [k, LOOKS[i % 12][q]])), a: s.a, b: s.b, c: s.c });
 

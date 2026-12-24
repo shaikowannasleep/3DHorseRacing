@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import horseBytes from '../public/models/horse.glb';
 import { createSurface } from './surface.js';
 import { DECOR_V, DECOR_F, DECOR_MAIN, createDecor, wearDefault } from './decor.js';
+import { styleCards, DYE_COLORS } from './hair.js';
 
 const N = 12, cl = (x, a, b) => (x < a ? a : x > b ? b : x), sm = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t, fr = (x) => x - Math.floor(x);
 const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -153,6 +154,7 @@ const COAT_MAIN = `
  // băng cuốn chân
  if ( uPaint.y > .5 && hoof < .5 ) { float y0 = fore ? .21 : .20, y1 = fore ? .45 : .56, w = smoothstep( y0 - .003, y0 + .003, p.y ) * smoothstep( y1 + .003, y1 - .003, p.y ); if ( w > .01 ) { float an = atan( p.x - sign( p.x ) * .2, p.z - ( fore ? .61 : -.97 ) ) / 6.28318, u = fract( p.y / .055 + an ); vec3 wc = uA * ( .75 + .3 * n2.r ) * ( .82 + .18 * smoothstep( 0., .18, u ) ); wc = mix( wc, uB, step( abs( p.y - ( y1 - .012 ) ), .009 ) ); col = mix( col, wc, w ); rough = mix( rough, .88, w ); shine *= 1. - w; hgt += w * ( .004 + .0022 * smoothstep( 0., .2, u ) + .0004 * fur.g ); } }
  // bờm, tóc mái và đuôi của lưới gốc: sợi dài thay cho mảng màu phẳng
+ if ( uPaint.z > .5 && p.z > -.8 && hairM > .01 ) { col *= 1. - .38 * hairM * smoothstep( .3, .7, n2.r ); hairM = 0.; }
  if ( hairM > .01 ) { vec3 tt = p.z < -.8 ? vec3( 0., .02, -1. ) : p.z > 1.14 ? vec3( 0., -.5, .86 ) : normalize( vec3( sign( p.x ) * .8, -.55, -.2 ) ); vec3 qq = p - tt * dot( p, tt ) * .97; float s1 = tri( qq, 1.5 ).g, s2 = tri( qq, .55 ).g, s3 = tri( qq, 3.3 ).r; float tip = p.z < -.8 ? smoothstep( -1.1, -1.95, p.z ) : .35; vec3 hc2 = mix( uK[5], uK[6], clamp( tip * .8 + ( s3 - .5 ) * .9, 0., 1. ) ) * ( .30 + .75 * s1 + .65 * s2 ); col = mix( col, hc2, hairM ); hgt = mix( hgt, ( s1 + s2 * .5 ) * .0022 * near, hairM ); rough = mix( rough, .62, hairM ); shine = mix( shine, 1.3, hairM ); }
  // mồ hôi + mưa: sẫm và bóng thành mảng ở cổ, ngực, hông
  float sw = clamp( uP.z * ( smoothstep( .3, .75, p.z ) * smoothstep( 1., 1.3, p.y ) + .75 * smoothstep( -.2, -.5, p.z ) * smoothstep( .9, 1.2, p.y ) + .35 ) * smoothstep( .36, .62, n1.r + n2.r * .25 ) + uWet * ( .55 + .6 * n1.r ), 0., 1. ) * ( 1. - hoof );
@@ -193,18 +195,19 @@ function patch(mat, un, kind) {
 // ---------- bờm và đuôi: dải sợi alpha-test uốn theo gió trong vertex shader
 const HAIR_V = `attribute vec4 aH; attribute vec3 aD, aS; varying vec2 vU; varying vec3 vT; varying vec4 vH; uniform float uTime, uSpd, uBob; uniform vec3 uGust, uHair;`;
 const HAIR_BEGIN = ` // aH: t, dài, ngẫu nhiên, loại (0 bờm, 1 đuôi, 2 tóc mái)
- float t = aH.x, L = aH.y * ( aH.w < .5 ? uHair.x : uHair.y ), rd = aH.z; vec3 rp = ( skinMatrix * vec4( position, 1. ) ).xyz, d0 = normalize( mat3( skinMatrix ) * aD ), sd = mat3( skinMatrix ) * aS * step( .01, aH.w < .5 ? uHair.x : aH.w > 1.5 ? uHair.y : uHair.z );
+ float t = aH.x, st = step( 2.5, aH.w ), L = aH.y * ( aH.w < .5 ? uHair.x : uHair.y ) * ( 1. - st ), rd = aH.z; vec3 rp = ( skinMatrix * vec4( position, 1. ) ).xyz, d0 = normalize( mat3( skinMatrix ) * aD ), sd = mat3( skinMatrix ) * aS * ( st > .5 ? 1. : step( .01, aH.w < .5 ? uHair.x : aH.w > 1.5 ? uHair.y : uHair.z ) );
  float fl = uTime * ( 9. + 7. * uSpd ); vec3 wv = vec3( sin( fl + rd * 23. - t * 4. + position.z * 9. ), .7 * sin( fl * 1.23 + rd * 41. - t * 3.4 + position.z * 7. ), .4 * sin( fl * .8 + rd * 11. ) );
  vec3 tan;
- if ( aH.w < .5 || aH.w > 1.5 ) { float hd = step( 1.5, aH.w ); vec3 wd = normalize( vec3( d0.x * .28, .10 + uBob * .8 + .22 * rd - hd * .1, -1. ) + uGust * .5 + wv * .26 ); float a = clamp( uSpd * ( 1.25 + .5 * rd ) * ( 1. - hd * .45 ), 0., 1.75 ), q = min( t * t * .5 * a + max( 0., a - 1. ) * t * .35, t ); vec3 dn = normalize( d0 + vec3( 0., -.9 * t, 0. ) * ( 1. - uSpd * .7 ) ); rp += L * ( dn * ( t - q ) + wd * q ); rp += wv * L * .10 * t * t * ( .15 + uSpd ); tan = normalize( mix( dn, wd, clamp( a * t + max( 0., a - 1. ) * .35, 0., 1. ) ) ); }
+ if ( st > .5 ) { float lo = step( 3.5, aH.w ); rp += wv * vec3( .6, .35, .3 ) * t * t * ( .008 + .03 * lo ) * ( .3 + uSpd ) + vec3( 0., .025, -.05 ) * t * t * uSpd * ( .4 + 2.6 * lo ) + uGust * ( .02 + .08 * lo ) * t * t; tan = d0; }
+ else if ( aH.w < .5 || aH.w > 1.5 ) { float hd = step( 1.5, aH.w ); vec3 wd = normalize( vec3( d0.x * .28, .10 + uBob * .8 + .22 * rd - hd * .1, -1. ) + uGust * .5 + wv * .26 ); float a = clamp( uSpd * ( 1.25 + .5 * rd ) * ( 1. - hd * .45 ), 0., 1.75 ), q = min( t * t * .5 * a + max( 0., a - 1. ) * t * .35, t ); vec3 dn = normalize( d0 + vec3( 0., -.9 * t, 0. ) * ( 1. - uSpd * .7 ) ); rp += L * ( dn * ( t - q ) + wd * q ); rp += wv * L * .10 * t * t * ( .15 + uSpd ); tan = normalize( mix( dn, wd, clamp( a * t + max( 0., a - 1. ) * .35, 0., 1. ) ) ); }
  else { rp += wv * vec3( .05, .035, .02 ) * t * t * ( .22 + uSpd ) + d0 * .02 * t * t * wv.y * uSpd + uGust * .10 * t * t; tan = d0; }
- vec3 transformed = rp + sd * ( 1. - .35 * t ); vT = normalize( ( modelViewMatrix * vec4( tan, 0. ) ).xyz ); vU = uv; vH = aH; vec3 objectNormal = normalize( cross( tan, sd ) );`;
+ vec3 transformed = rp + sd * ( 1. - mix( .35, .82, st ) * t ); vT = normalize( ( modelViewMatrix * vec4( tan, 0. ) ).xyz ); vU = uv; vH = aH; vec3 objectNormal = normalize( cross( tan, sd ) );`;
 function hairMat(un, map) {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .9, envMapIntensity: .5, map, alphaTest: .32, alphaToCoverage: true });
   const vert = (s) => { Object.assign(s.uniforms, un); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + HAIR_V); };
   m.onBeforeCompile = (s) => {
     vert(s); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '').replace('#include <morphnormal_vertex>', '').replace('#include <skinnormal_vertex>', '').replace('#include <skinbase_vertex>', '#include <skinbase_vertex>\n mat4 skinMatrix = skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW;\n' + HAIR_BEGIN).replace('#include <begin_vertex>', '').replace('#include <skinning_vertex>', '');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n varying vec2 vU; varying vec3 vT; varying vec4 vH; uniform vec3 uRoot, uTip; uniform float uWet; vec3 gT; float gShift, gThin;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n varying vec2 vU; varying vec3 vT; varying vec4 vH; uniform vec3 uRoot, uTip, uD0, uD1, uD2; uniform float uDye, uWet; vec3 gT; float gShift, gThin;')
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
  void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 CN, const in PhysicalMaterial material, inout ReflectedLight r ) {
   vec3 L = directLight.direction, H = normalize( L + V ), T1 = normalize( gT + N * gShift ), T2 = normalize( gT + N * ( gShift - .16 ) ); float tl = dot( gT, L ), th1 = dot( T1, H ), th2 = dot( T2, H );
@@ -214,17 +217,18 @@ function hairMat(un, map) {
  #undef RE_Direct
  #define RE_Direct RE_Direct_Hair`)
       .replace('#include <opaque_fragment>', SAFE_F)
-      .replace('#include <map_fragment>', 'vec4 sx = texture2D( map, vU ); diffuseColor.a = sx.a * ( .75 + .25 * smoothstep( 1., .7, vH.x ) ); diffuseColor.rgb = mix( uRoot, uTip, clamp( vH.x * .75 + ( vH.z - .5 ) * .5, 0., 1. ) ) * ( .45 + .85 * sx.r ) * ( 1. - .45 * uWet ) * mix( .55, 1., smoothstep( 0., .35, vH.x ) ); gT = normalize( vT ); gShift = ( sx.g - .5 ) * .34; gThin = .35 + .65 * vH.x;');
+      .replace('#include <map_fragment>', 'vec4 sx = texture2D( map, vU ); diffuseColor.a = sx.a * ( .75 + .25 * smoothstep( 1., .7, vH.x ) ); vec3 hb = mix( uRoot, uTip, clamp( vH.x * .75 + ( vH.z - .5 ) * .5, 0., 1. ) ); if ( uDye > 1.5 ) { float zn = vH.w > 2.5 ? vH.y : vH.z; hb = zn < .34 ? uD0 : zn < .67 ? uD1 : uD2; } else if ( uDye > .5 ) hb = mix( uD0, uD1, smoothstep( .28, .62, vH.x + ( vH.z - .5 ) * .2 ) ); diffuseColor.rgb = hb * ( .45 + .85 * sx.r ) * ( 1. - .45 * uWet ) * mix( .55, 1., smoothstep( 0., .35, vH.x ) ); gT = normalize( vT ); gShift = ( sx.g - .5 ) * .34; gThin = .35 + .65 * vH.x;');
   };
   m.customProgramCacheKey = () => 'vobao-hair';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: .4, side: THREE.DoubleSide });
   d.onBeforeCompile = (s) => { vert(s); s.vertexShader = s.vertexShader.replace('#include <skinbase_vertex>', '#include <skinbase_vertex>\n mat4 skinMatrix = skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW;\n' + HAIR_BEGIN.replace('vec3 objectNormal =', 'vec3 oN =')).replace('#include <begin_vertex>', '').replace('#include <skinning_vertex>', ''); };
   d.customProgramCacheKey = () => 'vobao-hairdepth'; return [m, d];
-}function hairGeo(S, ST, bones, k) { // S: mặt thân, ST: riêng mảng bờm + tóc mái + đuôi gốc. k: mật độ 0..1
+}function hairGeo(S, ST, bones, k, style = 0) { // S: mặt thân, ST: riêng mảng bờm + tóc mái + đuôi gốc. k: mật độ 0..1
   const r = rng(9), P = [], D = [], Sd = [], Hh = [], U = [], J = [], W = [], I = [], ix = (n) => bones.findIndex((b) => b.name === n);
   const card = (pts, dir, side, len, kind, w, seg) => { const b = P.length / 3, rd = r(), u0 = r() * .6, uw = .4; for (let s = 0; s <= seg; s++) for (const e of [-1, 1]) { const t = s / seg, q = pts(t); P.push(...q.p); D.push(...(q.d || dir)); Sd.push(...side.map((v) => v * e * w * .5)); Hh.push(t, len, rd, kind); U.push(u0 + (e > 0 ? uw : 0), t); J.push(...q.j); W.push(...q.w); }
     for (let s = 0; s < seg; s++) { const a = b + s * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } };
   const sg = k > .6 ? 6 : k > .3 ? 4 : 3, wd = k > .6 ? 1 : k > .3 ? 1.5 : 2.3;
+  if (style) styleCards(style, card, S, r, k); else {
   // bờm: chân tóc cắm đúng sống cổ của lưới gốc, từ gáy tới u vai
   const nm = Math.round(190 * k); for (let i = 0; i < nm; i++) { const u = (i + r()) / nm, z = mix(.56, 1.20, u), rt = r() < .74 ? -1 : 1, lay = r(), h = S.ray([rt * (.004 + .020 * lay), 2.6, z], [0, -1, 0]); if (!h || h.p[1] < 1.6 + .5 * (z - .56)) continue; h.p[1] -= .006; const len = (.19 + .13 * Math.sin(Math.PI * cl(u * 1.1, 0, 1)) + .07 * r()) * (u < .12 ? .5 + u * 4 : 1), d = [rt * (.95 - .4 * lay), .18 - .55 * lay + .3 * r(), -.35 - .3 * r()], l = Math.hypot(...d); card(() => h, d.map((v) => v / l), [0, .45, .89], len, 0, .066 * wd, sg); }
   // tóc mái: phủ quanh mảng tóc mái gốc
@@ -236,6 +240,7 @@ function hairMat(un, map) {
   const rAt = (a, z) => { const f = cl((-.92 - z) / 1.2, 0, .999) * RZ, j = f | 0, g = fr(a / 6.2832) * RA, i = g | 0, i2 = (i + 1) % RA; return mix(mix(rad[j * RA + i], rad[j * RA + i2], g - i), mix(rad[(j + 1) * RA + i], rad[(j + 1) * RA + i2], g - i), f - j); };
   for (let i = 0; i < nt; i++) { const a = r() * 6.283, st = r(), z0 = -.88 - .85 * st, L = Math.min(2.30 + z0, .85 + .55 * r()), sp = r() * r(), tw = (r() - .5) * .7;
     card((t) => { const z = z0 - t * L, b = a + tw * t, zz = Math.max(z, tz[7]); let q = 0; while (q < 6 && zz < tz[q + 1]) q++; const f = cl((z - tz[q]) / (tz[q + 1] - tz[q]), 0, 1), sw = rAt(b, z) * 1.03 + .006 + .05 * sp * t, p = [Math.cos(b) * sw, yc(z) + Math.sin(b) * sw, z]; return { p, d: [Math.cos(b) * .05, Math.sin(b) * .05 - .03, -1], j: [TB[q], TB[q + 1], 0, 0], w: [1 - f, f, 0, 0] }; }, null, [-Math.sin(a), Math.cos(a), 0], 0, 1, .062 * wd, sgT); }
+  }
   const g = new THREE.BufferGeometry(), f = (n, a, s) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), s)); f('position', P, 3); f('aD', D, 3); f('aS', Sd, 3); f('aH', Hh, 4); f('uv', U, 2); f('skinWeight', W, 4); g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(J), 4)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(P.length), 3)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(I), 1)); return g;
 }
 
@@ -260,6 +265,8 @@ export async function create(ctx) {
   for (const [n, a, s] of [['position', P0, 3], ['normal', N0, 3], ['skinWeight', W0, 4]]) gBody.setAttribute(n, new THREE.BufferAttribute(a, s)); gBody.setAttribute('aC', sg.attributes.color); gBody.setAttribute('aR', new THREE.BufferAttribute(RG, 4, true)); gBody.setAttribute('skinIndex', new THREE.BufferAttribute(J0, 4)); gBody.setIndex(sg.index); gBody.boundingSphere = sphere;
   const S = createSurface(P0, N0, J0, W0, I0, (a, b, c) => [a, b, c].every((v) => (REG[v] === 0 || REG[v] === 4 || REG[v] === 5) && (REG[v] !== 4 || P0[v * 3 + 2] < 1.2) && P0[v * 3 + 2] > -1.05)), ST = createSurface(P0, N0, J0, W0, I0, (a) => REG[a] === 4);
   const gHair = [1, .42, .18].map((k) => { const g = hairGeo(S, ST, bones, k); g.boundingSphere = sphere; return g; }), decor = await createDecor(ctx, { S, bones, ix, sphere });
+  // kiểu tóc dựng khi có con cần tới, dùng chung cho mọi con
+  const styled = new Map(), styleGeo = (s, l) => { const key = s * 3 + l; if (!styled.has(key)) { const g = hairGeo(S, ST, bones, [1, .42, .18][l], s); g.boundingSphere = sphere; styled.set(key, g); } return styled.get(key); };
   const tNoise = noiseTex(), tHair = strandTex(), tNum = numberTex(), v3 = (h) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
   const shared = { uNoise: { value: tNoise }, uNum: { value: tNum }, uTime: U.uTime, uWet: U.uWet, uSunColor: U.uSunColor };
   let quality = ctx.quality ?? 1, frame = 0; const v = new THREE.Vector3();
@@ -267,12 +274,12 @@ export async function create(ctx) {
   const horses = Array.from({ length: N }, (_, i) => {
     const c = COATS[i], s = SILKS[i], root = new THREE.Group(); root.name = 'horse' + i; root.rotation.order = 'YXZ'; group.add(root);
     const un = { ...shared, uEmber: { value: 1 }, uSpd: { value: 0 }, uBob: { value: 0 }, uBreath: { value: 0 }, uMud: { value: 0 }, uGust: { value: new THREE.Vector3() }, uSway: { value: new THREE.Vector3() }, uHair: { value: new THREE.Vector3(1, 1, 1) }, uP: { value: new THREE.Vector4(c.pa, i % 3 === 0 ? 1 : .8, .25, .4) }, uSock: { value: new THREE.Vector4(...c.socks) }, uX: { value: new THREE.Vector4(c.dap, c.roan || 0, c.face, .45) },
-      uK: { value: [v3(c.b), v3(c.d), v3(c.l), v3(c.pt), v3(c.mz), v3(c.m), v3(c.mt), v3(0)] }, uRoot: { value: v3(c.m) }, uTip: { value: v3(c.mt) }, uA: { value: v3(s.a) }, uB: { value: v3(s.b) }, uCc: { value: v3(s.c) }, uKind: { value: new THREE.Vector2(s.k, i) }, uPaint: { value: new THREE.Vector3() } };
+      uK: { value: [v3(c.b), v3(c.d), v3(c.l), v3(c.pt), v3(c.mz), v3(c.m), v3(c.mt), v3(0)] }, uRoot: { value: v3(c.m) }, uTip: { value: v3(c.mt) }, uD0: { value: v3(c.m) }, uD1: { value: v3(c.m) }, uD2: { value: v3(c.m) }, uDye: { value: 0 }, uA: { value: v3(s.a) }, uB: { value: v3(s.b) }, uCc: { value: v3(s.c) }, uKind: { value: new THREE.Vector2(s.k, i) }, uPaint: { value: new THREE.Vector3() } };
     const mb = patch(new THREE.MeshStandardMaterial({ name: 'coat' }), un, 'coat'), mr = patch(new THREE.MeshStandardMaterial({ name: 'decor', side: THREE.DoubleSide }), un, 'decor'), [mh, md] = hairMat(un, tHair);
     const skel = new THREE.Skeleton(bones.map(() => new THREE.Bone()), bones.map(() => new THREE.Matrix4())); skel.update = () => {}; skel.computeBoneTexture();
     const mk = (g, m) => { const o = new THREE.SkinnedMesh(g, m); o.bindMode = THREE.DetachedBindMode; o.bind(skel, new THREE.Matrix4()); o.boundingSphere = sphere; o.computeBoundingSphere = () => {}; root.add(o); return o; };
-    const body = mk(gBody, mb), tack = mk(decor.empty, mr), hair = mk(gHair[0], mh); body.castShadow = body.receiveShadow = tack.receiveShadow = hair.receiveShadow = true; hair.customDepthMaterial = md;
-    return { i, name: c.name, coat: c, silk: s, root, body, tack, hair, un, skel, wear: null, pose: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, vd: 0, strides: 0, h: 0, state: 'stall', stumble: 0, burst: 0 }, L: new Float32Array(NB * 10), M: new Float64Array(NB * 12),
+    const body = mk(gBody, mb), tack = mk(decor.empty, mr), hair = mk(gHair[0], mh), sty = mk(gHair[0], mh); sty.visible = false; sty.receiveShadow = true; sty.customDepthMaterial = md; body.castShadow = body.receiveShadow = tack.receiveShadow = hair.receiveShadow = true; hair.customDepthMaterial = md;
+    return { i, name: c.name, coat: c, silk: s, root, body, tack, hair, sty, style: 0, un, skel, wear: null, pose: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, vd: 0, strides: 0, h: 0, state: 'stall', stumble: 0, burst: 0 }, L: new Float32Array(NB * 10), M: new Float64Array(NB * 12),
       idle: i * .41, roll: 0, burst: 0, hPrev: 0, vy: 0, vy0: 1, air: 0, turn: 0, stum: 0, py: 0, film: null, lod: -1, seen: false, vPrev: 0, acc: 0, g: 0, tail: [0, 0, 0, 0], sway: [0, 0, 0, 0], jaw: 0, on: [false, false, false, false], look: 0 };
   });
 
@@ -346,7 +353,7 @@ export async function create(ctx) {
 
   function lods() {
     ctx.camera.getWorldPosition(v); const tele = Math.tan((ctx.camera.fov || 40) * Math.PI / 360) / .36;
-    for (const H of horses) { const d = Math.hypot(H.root.position.x - v.x, H.root.position.y - v.y, H.root.position.z - v.z) * tele, b = [9, 14, 20, 40][quality] * (H.lod === 0 ? 1.15 : 1), l = d < b ? 0 : d < b * 2.6 ? 1 : 2; H.dist = d; if (H.lod !== l) { H.lod = l; H.hair.geometry = gHair[l]; } H.hair.visible = H.un.uHair.value.lengthSq() > .01 && d < 160; H.hair.castShadow = quality >= 3 || (quality === 2 && d < 12); H.tack.castShadow = quality >= 2 && d < 40; }
+    for (const H of horses) { const d = Math.hypot(H.root.position.x - v.x, H.root.position.y - v.y, H.root.position.z - v.z) * tele, b = [9, 14, 20, 40][quality] * (H.lod === 0 ? 1.15 : 1), l = d < b ? 0 : d < b * 2.6 ? 1 : 2; H.dist = d; if (H.lod !== l) { H.lod = l; H.hair.geometry = gHair[l]; if (H.style) H.sty.geometry = styleGeo(H.style, l); } H.sty.visible = H.style > 0 && d < 160; H.sty.castShadow = quality >= 3 || (quality === 2 && d < 12); H.hair.visible = H.un.uHair.value.lengthSq() > .01 && d < 160; H.hair.castShadow = quality >= 3 || (quality === 2 && d < 12); H.tack.castShadow = quality >= 2 && d < 40; }
   }
 
   /** Đặt tư thế con i: x,y,z giữa bốn chân trên mặt đất (y đã gồm độ cao nhảy h). strides = tổng số sải đã chạy, là nhịp của cả bốn chân. */
@@ -354,8 +361,10 @@ export async function create(ctx) {
   /** Cho phim: phát clip tự do. weight 0 = trả về cho sim. opts {loop} */
   function play(i, clip, time, weight = 1, opts) { const H = horses[i]; H.film = weight > 0 ? { clip, t: time, w: weight, loop: opts?.loop ?? !/jump|rear|shy/.test(clip) } : null; }
   /** Mặc đồ: o = {back, head, neck, mane, paint, wrap, a, b, c} */
-  function wear(i, o) { const H = horses[i], w = H.wear = { ...(H.wear || wearDefault(i, SILKS[i])), ...o }, u = H.un; u.uA.value.copy(v3(w.a)); u.uB.value.copy(v3(w.b)); u.uCc.value.copy(v3(w.c)); u.uPaint.value.set(w.paint, w.wrap, 0); H.tack.geometry = decor.build(w); H.tack.visible = H.tack.geometry !== decor.empty;
-    u.uHair.value.set([0, 1, 1.75, 0][w.mane], [0, 1, 1.25, .8][w.mane], w.mane === 0 ? 0 : 1); return w; }
+  function wear(i, o) { const H = horses[i], w = H.wear = { ...(H.wear || wearDefault(i, SILKS[i])), ...o }, u = H.un; u.uA.value.copy(v3(w.a)); u.uB.value.copy(v3(w.b)); u.uCc.value.copy(v3(w.c)); const st = H.style = w.hair || 0, dc = DYE_COLORS[w.dye || 0], c = H.coat; u.uPaint.value.set(w.paint, w.wrap, st ? 1 : 0); H.tack.geometry = decor.build(st && w.mane === 3 ? { ...w, mane: 0 } : w); H.tack.visible = H.tack.geometry !== decor.empty;
+    u.uHair.value.set([0, 1, 1.75, 0][w.mane], [0, 1, 1.25, .8][w.mane], w.mane === 0 ? 0 : 1); if (st) { u.uHair.value.x = u.uHair.value.y = 0; H.sty.geometry = styleGeo(st, H.lod || 0); } H.sty.visible = st > 0;
+    // thuốc nhuộm thay màu bờm gốc, đuôi, bím và sợi tóc
+    u.uDye.value = dc ? dc[0] : 0; const lin = (x) => Array.isArray(x) ? new THREE.Vector3(...x) : v3(x), d0 = lin(dc ? dc[1] : c.m), d1 = lin(dc ? dc[2] : c.mt), d2 = lin(dc ? dc[3] || dc[2] : c.mt); u.uD0.value.copy(d0); u.uD1.value.copy(d1); u.uD2.value.copy(d2); u.uRoot.value.copy(d0); u.uTip.value.copy(d1); u.uK.value[5].copy(d0); u.uK.value[6].copy(d1); return w; }
 
   function update(dt, t, st) {
     frame++; dt = Math.min(dt || 0, .1); lods(); contacts.length = 0; const W = U.uWind?.value;

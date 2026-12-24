@@ -128,6 +128,7 @@ position:fixed;inset:0;z-index:5;overflow:hidden;color:var(--bone);font:500 1.1r
 .vb-name{position:absolute;left:50%;bottom:var(--pb);transform:translateX(-62%);text-align:center;text-shadow:0 0 .8rem rgba(12,8,6,.8)}.vb-name h2{font-size:3rem}
 .vb-wear{position:absolute;right:var(--pr);top:50%;transform:translateY(-50%);width:min(31rem,40vw);pointer-events:auto}
 .vb-wear .vb-seg{display:block;padding:.35rem 0;border-bottom:1px solid var(--line)}.vb-wear .vb-seg>div{margin-left:-.6rem}
+.vb-wear .gs.hairtab .g-gear,.vb-wear .gs:not(.hairtab) .g-hair{display:none}.vb-wear .vb-tabs{display:flex;gap:1.4rem;margin-bottom:.5rem}#ui .vb-tabs button{font-size:1.25rem;padding:.2rem 0;opacity:.55}#ui .vb-tabs button.a{opacity:1}
 .vb-wear .row{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1.4rem;margin-top:1.3rem}
 .vb-wear .sws{gap:.55rem;margin:.5rem 0 .4rem!important}
 #ui .sws button{min-height:0;width:1.75rem;height:1.75rem;padding:0;border-radius:50%;box-shadow:0 0 0 1px var(--line)}#ui .sws button.a{box-shadow:0 0 0 2px #140d08,0 0 0 4px var(--ember)}#ui .sws button.a:after{display:none}
