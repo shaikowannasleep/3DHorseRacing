@@ -37,6 +37,15 @@ const settings = `<button class="vb-snd" data-a="mute">${SPK}<span>Âm thanh</sp
 const seg = (key, name, list) => `<div class="vb-seg"><i>${name}</i><div>${list.map(([v, n]) => `<button data-k="${key}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
 export const RATES = [['0', 'Dừng'], ['0.25', '¼×'], ['1', '1×'], ['2', '2×'], ['4', '4×']];
 
+// thẻ trong phòng trang trí: [khoá, tên, các nhóm của CATALOG]
+const TABS = [['hair', 'Tóc', ['hair', 'dye']], ['mane', 'Bờm', ['mane', 'mdye']], ['makeup', 'Trang điểm', ['lash', 'shadow', 'blush', 'lip']], ['fashion', 'Thời trang', ['top', 'pants', 'shoes', 'bag']], ['skin', 'Màu da', []], ['mask', 'Mặt nạ', ['mask']], ['gear', 'Đồ đua', ['back', 'head', 'neck', 'paint', 'wrap']]];
+const slide = (k, n) => `<label class="vb-seg vb-rg"><i>${n}</i><input type="range" data-i="${k}" min="0.3" max="2.2" step="0.05"><b class="vb-n" data-o="${k}"></b></label>`;
+const duo = (k, n) => `<div class="vb-seg vb-duo"><i>${n}</i><div><label>Gốc<input type="color" data-i="${k}" data-n="0"></label><label>Ngọn<input type="color" data-i="${k}" data-n="1"></label></div></div>`;
+const EXTRA = {
+  hair: () => duo('dye', 'Tự pha màu tóc') + slide('ht', 'Độ cao tóc'), mane: () => duo('mdye', 'Tự pha màu bờm, đuôi') + slide('hm', 'Độ cao bờm'),
+  skin: (o) => `<div class="vb-seg"><i>Màu có sẵn</i><div class="sws sk">${o.skins.map((c) => `<button data-k="w-skin" data-v="${c}" aria-label="${c || 'Màu gốc'}"${c ? ` style="background:${c}"` : ''}>${c ? '' : 'Gốc'}</button>`).join('')}</div></div><div class="vb-seg vb-duo"><i>Tự chọn màu da</i><div><label>Da<input type="color" data-i="skin"></label></div></div>`,
+  gear: () => '<div class="vb-seg"><i>Màu đội</i><div class="sws" data-r="sws"></div></div>' };
+
 const page = (o) => `
 <div class="vb-fls" data-r="fls"></div>
 <section class="vb-s vb-hud" data-r="hud">
@@ -59,7 +68,10 @@ const page = (o) => `
 <div class="vb-count vb-d" data-r="count"></div>
 <section class="vb-s vb-title" data-r="title"><div class="main"><h1>${LOGO}</h1><p class="tag">Mười hai con ngựa tự do, hai nghìn mét, một cơn giông sau lưng.</p><div class="vb-pre">${seg('weather', 'Thời tiết', o.weathers)}${seg('wind', 'Gió', o.winds)}${seg('hour', 'Giờ', o.hours)}</div><div class="row">${go('Xem đua', 'js-go')}<button class="vb-alt" data-a="stable"><span>Trang trí ngựa</span></button><button class="vb-alt" data-a="intro">${PLAY}<span>Xem intro</span></button></div></div><div class="vb-set">${settings}</div></section>
 <section class="vb-s vb-stb" data-r="stb"><div class="vb-pick" data-r="pick"></div><div class="vb-name"><h2 class="vb-d" data-r="sn"></h2><p data-r="sd"></p></div>
-  <div class="vb-wear"><div class="vb-tabs"><button data-a="tabHair" class="a">Tóc tai</button><button data-a="tabMask">Mặt nạ</button><button data-a="tabGear">Đồ đua</button></div><div class="gs" data-tab="hair" data-r="wear">${['hair', 'dye', 'mane', 'mask'].map((id) => o.catalog.find((c) => c[0] === id)).concat(o.catalog.filter((c) => !['hair', 'dye', 'mane', 'mask'].includes(c[0]))).map(([k, n, l]) => `<div class="${k === 'mask' ? 'g-mask' : ['hair', 'dye', 'mane'].includes(k) ? 'g-hair' : 'g-gear'}">${seg('w-' + k, n, l.map((x, i) => [i, x]))}</div>`).join('')}<div class="vb-seg g-gear"><i>Màu đội</i><div class="sws" data-r="sws"></div></div></div><div class="row">${go('Vào đua', 'js-stb')}<button class="vb-alt" data-a="random"><span>Ngẫu nhiên</span></button><button class="vb-alt" data-a="plain"><span>Bộ gốc</span></button><button class="vb-alt" data-a="title"><span>Quay lại</span></button></div></div></section>
+  <div class="vb-wear"><div class="vb-tabs">${TABS.map(([k, n], q) => `<button data-a="tab" data-t="${k}"${q ? '' : ' class="a"'}>${n}</button>`).join('')}</div><div class="gs" data-r="wear">${TABS.map(([k, , rows], q) => `<div data-g2="${k}"${q ? ' hidden' : ''}>${rows.map((id) => { const c = o.catalog.find((x) => x[0] === id); return seg('w-' + id, c[1], c[2].map((x, i) => [i, x])); }).join('')}${EXTRA[k]?.(o) || ''}</div>`).join('')}</div><div class="row">${go('Vào đua', 'js-stb')}<button class="vb-alt" data-a="random"><span>Ngẫu nhiên</span></button><button class="vb-alt" data-a="plain"><span>Bộ gốc</span></button><button class="vb-alt" data-a="title"><span>Quay lại</span></button></div></div>
+  <div class="vb-std"><div class="l1">${seg('st-view', 'Góc máy', o.angles)}${seg('st-pose', 'Dáng', o.poses)}</div><div class="l2">${seg('st-ratio', 'Khung', o.ratios)}<button class="vb-shot" data-a="photo">Chụp ảnh</button><button class="vb-shot" data-a="record">Quay video 12 giây</button></div></div>
+  <div class="vb-rec vb-n" data-r="rec"></div>
+  <div class="vb-out" data-r="out"><div class="in"><div class="md" data-r="md"></div><p data-r="mt"></p><div class="row"><button class="vb-shot" data-a="save" data-r="msave">Tải về</button><button class="vb-alt" data-a="closeShot"><span>Đóng</span></button></div></div></div></section>
 <section class="vb-s vb-pause" data-r="pause"><div class="in"><h2 class="vb-d">Tạm dừng</h2><div>${go('Xem tiếp', 'js-res')}<button class="vb-alt" data-a="restart"><span>Đua lại từ đầu</span></button><button class="vb-alt" data-a="stable"><span>Trang trí ngựa</span></button><button class="vb-alt" data-a="title"><span>Về màn hình chính</span></button></div></div><div class="vb-set">${settings}</div></section>
 <section class="vb-s vb-res" data-r="res"><div class="in"><h1 class="vb-d" data-r="rh"></h1><p class="sy" data-r="rs"></p><div class="row">${go('Cuộc đua mới', 'js-again')}<button class="vb-alt" data-a="stable"><span>Trang trí ngựa</span></button><button class="vb-alt" data-a="title"><span>Về màn hình chính</span></button></div></div><ol class="vb-tbl vb-n" data-r="tbl"></ol></section>
 <section class="vb-s vb-intro" data-r="intro"><button class="vb-alt vb-skip" data-a="skip"><span>Bỏ qua intro</span></button></section>
@@ -99,25 +111,27 @@ export function createUI(opts, on = {}) {
   const env = (b) => { envOpen = b; cls(R.env, 'on', b); };
 
   const menu = () => { if (mode !== 'race') return; mode = 'pause'; show('pause'); call('pause'); }, resume = () => { if (mode !== 'pause') return; mode = 'race'; show('hud'); call('resume'); };
-  const tab = (name) => { const g = root.querySelector('.vb-wear .gs'); call('closeup', name !== 'gear'); g.dataset.tab = name; g.scrollTop = 0; for (const b of root.querySelectorAll('.vb-tabs button')) b.classList.toggle('a', b.dataset.a.toLowerCase() === 'tab' + name); };
-  const ACT = { tabHair() { tab('hair'); }, tabMask() { tab('mask'); }, tabGear() { tab('gear'); }, mute() { set.mute = !set.mute; store.set('mute', set.mute ? 1 : 0); paint(); call('mute', set.mute); }, menu, env() { env(!envOpen); }, intro() { call('intro'); }, skip() { if (mode === 'intro') call('skipIntro'); }, restart() { call('restart'); }, title() { call('title'); }, stable() { call('stable'); }, random() { call('random'); }, plain() { call('plain'); },
+  const tab = (t) => { R.wear.scrollTop = 0; for (const g of R.wear.children) g.hidden = g.dataset.g2 !== t; for (const b of root.querySelectorAll('.vb-tabs button')) b.classList.toggle('a', b.dataset.t === t); if (/hair|mane|makeup|mask/.test(t)) call('closeup', 'face'); else call('closeup', t === 'fashion' ? 'side' : 'three'); };
+  const closeShot = () => { cls(R.out, 'on', false); R.md.textContent = ''; if (shotUrl) URL.revokeObjectURL(shotUrl); shotUrl = ''; }; let shotUrl = '';
+  const ACT = { photo() { call('photo'); }, record() { call('record'); }, save() { call('save'); }, closeShot, mute() { set.mute = !set.mute; store.set('mute', set.mute ? 1 : 0); paint(); call('mute', set.mute); }, menu, env() { env(!envOpen); }, intro() { call('intro'); }, skip() { if (mode === 'intro') call('skipIntro'); }, restart() { call('restart'); }, title() { call('title'); }, stable() { call('stable'); }, random() { call('random'); }, plain() { call('plain'); },
     prev() { step(-1); }, next() { step(1); } };
   const step = (k) => call('follow', order[(order.indexOf(cur) + k + 12) % 12]);
   const primary = () => { if (performance.now() < lock) return; if (mode === 'title' || mode === 'stable') call('start'); else if (mode === 'pause') resume(); else if (mode === 'res') call('restart'); else if (mode === 'intro') call('skipIntro'); };
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; call('tick', 'press'); const d = b.dataset; if (e.detail) b.blur();
-    if (d.q) { set.quality = d.q === 'auto' ? 'auto' : +d.q; store.set('quality', set.quality); paint(); call('quality', set.quality); } else if (d.k) call('pick', d.k, d.v); else if (d.h) call('follow', +d.h); else if (d.w) call('swatch', +d.w); else if (d.a) ACT[d.a](); else primary();
+    if (d.q) { set.quality = d.q === 'auto' ? 'auto' : +d.q; store.set('quality', set.quality); paint(); call('quality', set.quality); } else if (d.k) call('pick', d.k, d.v); else if (d.h) call('follow', +d.h); else if (d.w) call('swatch', +d.w); else if (d.t) tab(d.t); else if (d.a) ACT[d.a](); else primary();
   });
+  root.addEventListener('input', (e) => { const d = e.target.dataset; if (!d.i) return; let v = e.target.value; if (d.n) v = [...root.querySelectorAll(`input[data-i="${d.i}"]`)].map((x) => x.value).join(); call('pick', 'w-' + d.i, v); });
   root.addEventListener('pointerover', (e) => { const b = e.pointerType === 'mouse' && e.target.closest('button'); if (b && !b.contains(e.relatedTarget)) call('tick', 'hover'); });
   // kéo để xoay máy, lăn hoặc chụm để lại gần
   const P = new Map(); let pinch = 0; const look = () => mode === 'race' || mode === 'stable';
-  addEventListener('pointerdown', (e) => { if (!look() || e.target.closest?.('button,.vb-wear,.vb-pick,.vb-env')) return; P.set(e.pointerId, [e.clientX, e.clientY]); if (envOpen) env(false); pinch = 0; });
+  addEventListener('pointerdown', (e) => { if (!look() || e.target.closest?.('button,.vb-wear,.vb-pick,.vb-env,.vb-std,.vb-out')) return; P.set(e.pointerId, [e.clientX, e.clientY]); if (envOpen) env(false); pinch = 0; });
   addEventListener('pointermove', (e) => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) call('zoom', pinch / d); pinch = d; } else if (P.size === 1) call('drag', dx, dy); });
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { P.delete(e.pointerId); pinch = 0; });
-  addEventListener('wheel', (e) => { if (look() && !e.target.closest?.('.vb-wear,.vb-pick')) call('zoom', Math.exp(clamp(e.deltaY, -120, 120) * .0016)); }, { passive: true });
+  addEventListener('wheel', (e) => { if (look() && !e.target.closest?.('.vb-wear,.vb-pick,.vb-out')) call('zoom', Math.exp(clamp(e.deltaY, -120, 120) * .0016)); }, { passive: true });
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const c = e.code, btn = document.activeElement?.tagName === 'BUTTON';
-    if (c === 'Escape') { if (mode === 'race') menu(); else if (mode === 'pause') resume(); else if (mode === 'intro') call('skipIntro'); else if (mode === 'stable') call('title'); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const c = e.code, btn = /BUTTON|INPUT/.test(document.activeElement?.tagName);
+    if (c === 'Escape') { if (mode === 'race') menu(); else if (mode === 'pause') resume(); else if (mode === 'intro') call('skipIntro'); else if (mode === 'stable') R.out._on ? closeShot() : call('title'); return; }
     if (c === 'Enter' && !btn) return primary(); if (c === 'Space' && mode === 'intro') return call('skipIntro'); if (mode !== 'race') return;
     if (c === 'Space' && !btn) { e.preventDefault(); call('pick', 'rate', 'toggle'); } else if (/^Digit[1-6]$/.test(c)) call('pick', 'view', opts.views[+c[5] - 1][0]); else if (c === 'ArrowUp' || c === 'ArrowLeft') step(-1); else if (c === 'ArrowDown' || c === 'ArrowRight') step(1); else if (c === 'KeyR') call('restart'); else if (c === 'KeyT') env(!envOpen); else if (c === 'Comma' || c === 'Period') call('pick', 'rate', c === 'Comma' ? 'down' : 'up');
   });
@@ -146,7 +160,12 @@ export function createUI(opts, on = {}) {
     loading(p, text = '') { p = clamp(p, 0, 1); mode = 'load'; show('load'); R.lf.style.transform = `scaleX(${p})`; R.lh.style.transform = `translateX(${p * 100}%)`; txt(R.ls, STORY[Math.min(3, p * 4 | 0)]); txt(R.lt, text); },
     title() { mode = 'title'; show('title'); }, intro() { mode = 'intro'; show('intro'); },
     race() { mode = 'race'; env(false); show('hud'); R.cap._a?.cancel(); layout(); },
-    stable(i, w, sub, sw) { mode = 'stable'; show('stb'); follow(i); txt(R.sn, H[i].name); txt(R.sd, sub); for (const [k] of opts.catalog) mark('w-' + k, k === 'mane' && w.hair ? -1 : w[k]); sws.forEach((b, k) => cls(b, 'a', k === sw)); },
+    stable(i, w, sub, sw) { mode = 'stable'; show('stb'); follow(i); txt(R.sn, H[i].name); txt(R.sd, sub); for (const [k] of opts.catalog) mark('w-' + k, w[k]); mark('w-skin', w.skin);
+      for (const k of ['ht', 'hm']) { root.querySelector(`input[data-i="${k}"]`).value = w[k]; txt(root.querySelector(`[data-o="${k}"]`), Math.round(w[k] * 100) + '%'); } for (const k of ['dye', 'mdye']) if (typeof w[k] === 'string') root.querySelectorAll(`input[data-i="${k}"]`).forEach((e, q) => { e.value = w[k].split(',')[q]; }); if (w.skin) root.querySelector('input[data-i="skin"]').value = w.skin; sws.forEach((b, k) => cls(b, 'a', k === sw)); },
+    /** Đang quay: p 0..1, âm = xong. */
+    recording(p) { cls(root, 'filming', p >= 0); if (p >= 0) txt(R.rec, `Đang quay ${Math.ceil(p * 12)}/12 giây`); },
+    /** Xem lại ảnh hoặc video vừa chụp; blob null = chỉ báo chữ. */
+    shot(blob, text) { if (blob) { closeShot(); shotUrl = URL.createObjectURL(blob); const m = document.createElement(blob.type.startsWith('image') ? 'img' : 'video'); if (m.tagName === 'VIDEO') Object.assign(m, { autoplay: true, loop: true, muted: true, controls: true, playsInline: true }); m.src = shotUrl; R.md.append(m); } else if (text && !R.out._on) R.md.textContent = ''; R.msave.hidden = !R.md.firstChild; txt(R.mt, text); cls(R.out, 'on', true); },
     results(list, head, text) { mode = 'res'; show('res'); lock = performance.now() + 400; R.cap._a?.cancel(); txt(R.rh, head); txt(R.rs, text); R.tbl.innerHTML = list.map((h, k) => `<li class="${h.i === cur ? 'me' : ''}"><span class="p">${k + 1}</span>${chip(H[h.i])}<span>${H[h.i].name}</span><span class="t">${k ? '+' + num(h.finishTime - list[0].finishTime, 2) : fmt(h.finishTime)}</span></li>`).join(''); },
     hideAll() { mode = 'none'; show(''); env(false); for (const e of [R.cap, R.count, R.fls]) e._a?.cancel(); },
   };

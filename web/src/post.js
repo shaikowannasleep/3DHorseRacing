@@ -93,13 +93,13 @@ export function createPost(renderer, scene, camera, ctx = {}) {
   const pass = (m, rt) => { mesh.material = m; renderer.setRenderTarget(rt); renderer.render(qs, qc); };
   let hist = false; const pv = new THREE.Matrix4(), vp = new THREE.Matrix4(), s3 = new THREE.Vector3(), s4 = new THREE.Vector4(), info = { calls: 0, triangles: 0 }; let cutFlag = false;
   const post = {
-    params, info,
+    params, info, scene: null,                                        // scene: cảnh thay thế (phòng chụp)
     /** Gọi khi cắt cảnh để motion blur không kéo vệt. */
     cut() { cutFlag = true; },
     setSize(w, h, dpr = 1) { const nw = Math.round(w * dpr), nh = Math.round(h * dpr); renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); if (nw !== W || nh !== H || !rtS) { W = nw; H = nh; alloc(); } },
     setQuality(n) { if (n !== q || !rtS) { q = n; alloc(); } },
     render(dt = 1 / 60, target = null) {
-      if (!rtS) alloc(); const p = params, C = M.comp.uniforms, ac = renderer.autoClear; renderer.autoClear = true; renderer.setRenderTarget(rtS); renderer.render(scene, camera); info.calls = renderer.info.render.calls; info.triangles = renderer.info.render.triangles; renderer.autoClear = false;
+      if (!rtS) alloc(); const p = params, C = M.comp.uniforms, ac = renderer.autoClear; renderer.autoClear = true; renderer.setRenderTarget(rtS); renderer.render(post.scene || scene, camera); info.calls = renderer.info.render.calls; info.triangles = renderer.info.render.triangles; renderer.autoClear = false;
       tD.value = rtS.depthTexture; uP.value.copy(camera.projectionMatrix); uPI.value.copy(camera.projectionMatrixInverse); let src = rtS.texture;
       // vị trí mặt trời trên màn hình
       const sd = p.sunDir || U.uSunDir?.value; let sunOn = 0; if (sd) { s3.set(sd.x, sd.y, sd.z).transformDirection(camera.matrixWorldInverse); if (s3.z < -.02) { s4.set(s3.x, s3.y, s3.z, 1).applyMatrix4(camera.projectionMatrix); uSun.value.set(s4.x / s4.w * .5 + .5, s4.y / s4.w * .5 + .5); const ex = Math.max(0, Math.abs(uSun.value.x - .5) - .5, Math.abs(uSun.value.y - .5) - .5); sunOn = Math.max(0, 1 - ex * 2.2) * Math.min(1, -s3.z * 3); } }

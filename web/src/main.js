@@ -6,21 +6,23 @@ import { createAudio, renderIntroScore } from './audio.js';
 import { createDirector, CUES, DURATION } from './director.js';
 import { CATALOG, wearDefault } from './decor.js';
 import { COATS, SILKS } from './horse.js';
+import { createStudio, startRecorder, saveFile, ANGLES, POSES, RATIOS } from './studio.js';
 import { PERSONAS } from './sim.js';
 import { frame, toWorld } from './course.js';
 
 const Q = new URLSearchParams(location.search), MANUAL = Q.has('manual'), FILM = Q.has('film');
 const audio = createAudio(), $ = (id) => document.getElementById(id), mobile = matchMedia('(pointer:coarse)').matches, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+const SKINS = [0, '#f2efe6', '#e3cfa6', '#c98d4b', '#8a4b22', '#4a2a18', '#1a1618', '#8f959c', '#f3a6c0', '#e0353f', '#f08a24', '#e9c832', '#4fae54', '#2a8fd0', '#5b46c9', '#28d3c4'];
 const hex = (h) => '#' + h.toString(16).padStart(6, '0'), pairs = (o) => Object.entries(o).map(([k, v]) => [k, v.name ?? v[0]]), parse = (k, d) => { try { return JSON.parse(store.get(k, '')) ?? d; } catch { return d; } };
-let W, cams, mode = 'load', seed = 3 + (Date.now() % 9973), count = 0, auto = true, scale = 1, stopScore = null, introT = 0, lastCount = -1, director, slow = 1, rate = 1, rateWas = 1, fin = '', finT = 0, titleCut = 0, titleShot = -1, titleTo = 8;
+let studio, ratio = 'wide', shotFile = null, W, cams, mode = 'load', seed = 3 + (Date.now() % 9973), count = 0, auto = true, scale = 1, stopScore = null, introT = 0, lastCount = -1, director, slow = 1, rate = 1, rateWas = 1, fin = '', finT = 0, titleCut = 0, titleShot = -1, titleTo = 8;
 let fav = clamp(+store.get('fav', 0) || 0, 0, 11), wins = parse('wins', []), looks = parse('looks', {}); const env = { weather: 'storm', wind: 'tail', hour: 'dusk', ...parse('env', {}) };
 
-const ui = createUI({ roster: ROSTER, weathers: pairs(WEATHERS), winds: pairs(WINDS), hours: pairs(HOURS), views: VIEWS, catalog: CATALOG, swatches: SILKS.map((s) => [hex(s.a), hex(s.b)]) }, {
+const ui = createUI({ roster: ROSTER, weathers: pairs(WEATHERS), winds: pairs(WINDS), hours: pairs(HOURS), views: VIEWS, catalog: CATALOG, angles: [...Object.entries(ANGLES).map(([k, v]) => [k, v.n]), ['spin', 'Tự xoay']], poses: pairs(POSES), ratios: pairs(RATIOS), skins: SKINS, swatches: SILKS.map((s) => [hex(s.a), hex(s.b)]) }, {
   start: () => { audio.unlock(); race(); }, restart: () => race(), title: () => title(), stable: () => stable(), intro: () => playIntro(), skipIntro: () => endIntro(),
   pause: () => { if (mode === 'race') { mode = 'pause'; audio.pause(true); } }, resume: () => { if (mode === 'pause') { mode = 'race'; audio.pause(false); last = performance.now(); } },
-  closeup: (b) => { show.head = b; }, mute: (b) => audio.mute(b), quality: (q) => setQuality(q), tick: (k) => audio.tick(k), pick, follow, drag: (x, y) => { if (mode === 'stable') { show.yaw -= x * .008; show.pitch = clamp(show.pitch + y * .004, -.1, .9); show.idle = 4; } else { if (cams.view !== 'free') pick('view', 'free'); cams.drag(x, y); } },
-  zoom: (k) => { if (mode === 'stable') show.r = clamp(show.r * k, 2.4, 9); else { if (cams.view !== 'free') pick('view', 'free'); cams.zoom(k); } },
-  random: () => dress({ ...Object.fromEntries(CATALOG.map(([k, , l]) => [k, Math.random() * l.length | 0])), sw: Math.random() * SILKS.length | 0 }), plain: () => { delete looks[fav]; dress(); }, swatch: (i) => dress({ sw: i }),
+  closeup: (k) => studio?.on && studio.angle(k), photo: () => photo(), record: () => record(), save: () => shotFile && saveFile(shotFile.blob, shotFile.name).then(() => ui.shot(null, 'Đã lưu.'), () => ui.shot(null, 'Chưa lưu được. Hãy bấm lại và đồng ý tải về.')),mute: (b) => audio.mute(b), quality: (q) => setQuality(q), tick: (k) => audio.tick(k), pick, follow, drag: (x, y) => { if (mode === 'stable') studio.drag(x, y); else cams.drag(x, y); },
+  zoom: (k) => { if (mode === 'stable') studio.zoom(k); else cams.zoom(k); },
+  random: () => dress({ ...Object.fromEntries(CATALOG.map(([k, , l]) => [k, Math.random() * l.length | 0])), mask: Math.random() < .8 ? 0 : 1 + (Math.random() * 2 | 0), skin: Math.random() < .6 ? 0 : SKINS[1 + Math.random() * (SKINS.length - 1) | 0], ht: .7 + Math.random(), hm: .7 + Math.random(), sw: Math.random() * SILKS.length | 0 }), plain: () => { delete looks[fav]; dress(); }, swatch: (i) => dress({ sw: i }),
 });
 
 // ---------- lựa chọn của người xem
@@ -28,8 +30,8 @@ function pick(k, v) {
   if (k in env) { env[k] = v; store.set('env', JSON.stringify(env)); ui.mark(k, v); W.setEnv({ [k]: v }); }
   else if (k === 'view') { cams.set(v); ui.mark('view', v); }
   else if (k === 'rate') { const L = RATES.map((r) => +r[0]); setRate(v === 'toggle' ? (rate ? 0 : rateWas || 1) : v === 'up' || v === 'down' ? L[clamp(L.indexOf(rate) + (v === 'up' ? 1 : -1), 0, L.length - 1)] : +v); }
-  else if (k === 'w-mane') dress({ mane: +v, hair: 0 });            // chọn lại bờm thì bỏ kiểu tóc dựng
-  else if (k.startsWith('w-')) dress({ [k.slice(2)]: +v });
+  else if (k === 'st-view') { studio.angle(v); ui.mark(k, v); } else if (k === 'st-pose') { studio.setPose(v); ui.mark(k, v); } else if (k === 'st-ratio') { ratio = v; ui.mark(k, v); }
+  else if (k.startsWith('w-')) dress({ [k.slice(2)]: String(v)[0] === '#' ? v : +v });
 }
 function setRate(r) { if (rate) rateWas = rate; rate = r; ui.mark('rate', r); }
 function follow(i) { fav = i; store.set('fav', i); W.sim.follow(i); ui.follow(i, PERSONAS[W.sim.horses[i].persona]); if (mode === 'stable') dress(null); }
@@ -37,24 +39,30 @@ function follow(i) { fav = i; store.set('fav', i); W.sim.follow(i); ui.follow(i,
 // ---------- trang trí: mỗi con nhớ bộ đồ riêng
 const wearOf = (i) => { const o = looks[i] || {}, s = SILKS[o.sw ?? i]; return { ...wearDefault(i, SILKS[i]), ...o, a: s.a, b: s.b, c: s.c }; };
 function dress(o) { if (o) { looks[fav] = { ...looks[fav], ...o }; } if (o !== null) store.set('looks', JSON.stringify(looks)); const w = wearOf(fav); if (o !== null) W.horses.wear(fav, w); ui.stable(fav, w, wins[fav] ? `Đã thắng ${wins[fav]} cuộc` : COATS[fav].desc || 'Chưa thắng cuộc nào', looks[fav]?.sw ?? fav); }
-const show = { yaw: 1.1, pitch: .12, r: 4.6, idle: 0, i: -1, head: true, k: 1 };          // head: đang ở tab tóc thì máy quay lại gần đầu cổ
 function stable() {
-  mode = 'stable'; stopScore?.(); stopScore = null; audio.pause(false); audio.music('title'); W.setup(seed); W.setEnv(env, true); W.pose(0, false); Object.assign(W.post.params, { letterbox: 0, fade: 0, speed: 0 }); W.sim.follow(fav); dress(null); show.i = -1; W.post.cut(); last = performance.now();
+  mode = 'stable'; stopScore?.(); stopScore = null; audio.pause(false); audio.music('title'); studio ??= createStudio(W); W.sim.follow(fav); dress(null); studio.enter(fav); ui.mark('st-pose', studio.pose); ui.mark('st-ratio', ratio); last = performance.now();
 }
-function stableTick(dt) {                                             // con được chọn đứng trước hàng chuồng xuất phát
-  const w = [], f = frame(20), i = fav, tall = innerHeight > innerWidth, C = W.camera; if (show.i !== i) { W.pose(0, false); show.i = i; } toWorld(20, 0, 0, w); W.horses.setPose(i, { x: w[0], y: w[1], z: w[2], yaw: f.yaw, pitch: f.pitch, speed: 0, vd: 0, h: 0, state: 'stall', stumble: 0, burst: 0, mud: 0, look: .25 * Math.sin(W.time * .4) });
-  show.idle -= dt; if (show.idle < 0) show.yaw += dt * .12; show.k += ((show.head ? 1 : 0) - show.k) * Math.min(1, dt * 5); const hk = show.k, r = show.r * (tall ? 1.6 : 1) * (1 - .34 * hk), fx = Math.sin(f.yaw) * .85 * hk, fz = Math.cos(f.yaw) * .85 * hk, c = Math.cos(show.pitch), x = w[0] + Math.sin(show.yaw) * c * r, z = w[2] + Math.cos(show.yaw) * c * r; C.position.set(x + fx, Math.max(w[1] + .25, w[1] + 1.25 + .5 * hk + Math.sin(show.pitch) * r), z + fz); C.up.set(0, 1, 0); C.fov = tall ? 54 : 44; C.lookAt(w[0] + fx, w[1] + 1.22 + .5 * hk, w[2] + fz);
-  if (tall) C.rotateX(-.17); else C.rotateY(-.10); Object.assign(W.post.params, { focus: r, aperture: .12, speed: 0 }); W.update(dt, 20); W.render(dt);
+function stableTick(dt) { studio.enter(fav); const tall = innerHeight > innerWidth, plain = studio.busy; studio.tick(dt, plain || tall ? 0 : -.17, !plain && tall ? -.13 : 0); }
+/** Đổi khung hình của canvas sang tỉ lệ xuất, chạy fn rồi trả lại như cũ. */
+function framed(k = 1) { const [, w, h] = RATIOS[ratio], cv = $('gl'); cv.style.objectFit = 'contain'; cv.style.background = '#0a1d45'; W.resize(w, h, k); W.post.cut(); }
+function unframe() { $('gl').style.objectFit = $('gl').style.background = ''; resize(); W.post.cut(); }
+const stamp = (ext) => `vo-bao-${name(fav).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-')}-${Date.now() % 1e6}.${ext}`;
+function photo() {
+  if (studio.busy) return; framed(1.5); studio.tick(0); $('gl').toBlob((b) => { unframe(); if (b) { shotFile = { blob: b, name: stamp('png') }; ui.shot(b, ''); } }, 'image/png');
+}
+function record() {
+  if (studio.busy) return; framed(1); studio.tick(0); const R = startRecorder($('gl')); if (!R) { unframe(); ui.shot(null, 'Trình duyệt này không quay được video. Hãy dùng Chrome, Edge hoặc Safari bản mới.'); return; }
+  ui.recording(0); studio.record((p) => ui.recording(p), async () => { const b = await R.stop(); unframe(); ui.recording(-1); shotFile = { blob: b, name: stamp(b.type.includes('mp4') ? 'mp4' : 'webm') }; ui.shot(b, ''); });
 }
 
 // ---------- chất lượng hình
 const autoQ = () => (mobile ? ((navigator.hardwareConcurrency || 4) >= 6 ? 1 : 0) : (navigator.hardwareConcurrency || 4) >= 8 ? 2 : 1);
 function setQuality(q) { auto = q === 'auto'; scale = 1; W?.setQuality(auto ? autoQ() : q); resize(); }
-function resize() { if (!W || FILM) return; const cap = [1, 1.5, 2, 2][W.ctx.quality]; W.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, cap) * scale); }
+function resize() { if (!W || FILM || studio?.busy) return; const cap = [1, 1.5, 2, 2][W.ctx.quality]; W.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, cap) * scale); }
 
 // ---------- màn hình chính: một cuộc đua đang chạy làm nền
 function title() {
-  mode = 'title'; stopScore?.(); stopScore = null; audio.pause(false); ui.hideAll(); W.seek(seed, 24); W.setEnv(env, true); W.sim.follow(fav); audio.music('title'); titleCut = 9; ui.title(); Object.assign(W.post.params, { letterbox: 0, fade: 0, aperture: 0 }); last = performance.now();
+  mode = 'title'; studio?.leave(); stopScore?.(); stopScore = null; audio.pause(false); ui.hideAll(); W.seek(seed, 24); W.setEnv(env, true); W.sim.follow(fav); audio.music('title'); titleCut = 9; ui.title(); Object.assign(W.post.params, { letterbox: 0, fade: 0, aperture: 0 }); last = performance.now();
 }
 function titleTick(dt) {
   const sim = W.sim; sim.step(dt); for (const e of sim.drain()) W.event(e); if (sim.time > 88) { W.seek(seed, 12); W.setEnv(env); W.post.cut(); }
@@ -63,7 +71,7 @@ function titleTick(dt) {
 }
 // ---------- cuộc đua
 function race() {
-  stopScore?.(); stopScore = null; mode = 'race'; slow = 1; fin = ''; finT = 0; count = 3.6; lastCount = -1; W.setup(++seed); W.setEnv(env, true); W.snap(); W.pose(0, false); W.sim.follow(fav); ui.follow(fav, PERSONAS[W.sim.horses[fav].persona]); setRate(1); ui.mark('view', cams.view); ui.race(); audio.pause(false); audio.music('race'); cams.set(cams.view === 'free' ? 'free' : 'auto'); ui.mark('view', cams.view); Object.assign(W.post.params, { fade: 0, speed: 0, aperture: 0 }); last = performance.now();
+  stopScore?.(); stopScore = null; mode = 'race'; studio?.leave(); slow = 1; fin = ''; finT = 0; count = 3.6; lastCount = -1; W.setup(++seed); W.setEnv(env, true); W.snap(); W.pose(0, false); W.sim.follow(fav); ui.follow(fav, PERSONAS[W.sim.horses[fav].persona]); setRate(1); ui.mark('view', cams.view); ui.race(); audio.pause(false); audio.music('race'); cams.set(cams.view === 'free' ? 'free' : 'auto'); ui.mark('view', cams.view); Object.assign(W.post.params, { fade: 0, speed: 0, aperture: 0 }); last = performance.now();
 }
 const name = (i) => ROSTER[i].name, F = {};
 function raceTick(dt) {
@@ -106,7 +114,7 @@ function step(dt) {
   let sdt = dt; if (mode === 'title') titleTick(dt); else if (mode === 'res') { W.sim.step(dt); W.sim.drain(); W.pose(dt); cams.update(dt, W.sim.player, cams.view === 'free' ? '' : 'tower'); } else sdt = raceTick(dt);
   W.update(sdt, W.sim.player.s); W.render(sdt || 1);                    // dừng hình: coi như phơi sáng dài để không nhoè chuyển động
 }
-function adapt(ms) {                                                  // giữ khung hình mượt: hạ độ phân giải trước, hạ chất lượng sau
+function adapt(ms) { if (studio?.busy) return;                         // giữ khung hình mượt: hạ độ phân giải trước, hạ chất lượng sau
   if (!auto || document.hidden) return; acc += ms; if (++frames < 45) return; const m = acc / frames; acc = frames = 0;
   if (m > 22 && scale > .6) { scale = Math.max(.6, scale * (m > 34 ? .75 : .88)); resize(); } else if (m > 27 && W.ctx.quality > 0) { W.setQuality(W.ctx.quality - 1); scale = .8; resize(); } else if (m < 12.5 && scale < 1) { scale = Math.min(1, scale * 1.08); resize(); }
 }

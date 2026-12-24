@@ -9,7 +9,9 @@ export function createCameras(W) {
   const C = W.camera, pp = W.post.params, SH = pp.shutter, a = [], b = [], f = {}, S = { s: 0, d: 0, h: 0, ls: 0, ld: 0, lh: 0, fov: 50, side: 1, roll: 0 };
   const orbit = { yaw: 2.5, pitch: .16, r: 6.5 }; let view = 'auto', shot = '', age = 0, len = 6, fresh = true, last = [], anchor = 0, target = -1, shake = 0, moving = 0;
   const tall = () => C.aspect < 1;
-  const place = (fov, roll = 0) => { C.position.fromArray(a); C.up.set(0, 1, 0); C.lookAt(b[0], b[1], b[2]); if (roll) C.rotateZ(roll); C.fov = fov; };
+  // người xem lăn chuột / kéo ở góc nào thì lùi, tiến, xoay quanh ngựa ngay trong góc đó; mỗi góc nhớ mức riêng
+  const ADJ = {}, now = { k: 1, yaw: 0, pitch: 0 }, FIXED = /post|jump|bridge|gate|finish|arrive|tower|grid/; let lastFov = 50, lastRoll = 0; const adj = () => (ADJ[view] ??= { k: 1, yaw: 0, pitch: 0 });
+  const place = (fov, roll = 0) => { lastFov = fov; lastRoll = roll; C.position.fromArray(a); C.up.set(0, 1, 0); C.lookAt(b[0], b[1], b[2]); if (roll) C.rotateZ(roll); C.fov = fov; };
   const free = (P) => {                                               // phía trống hơn để đặt máy chạy ngang
     if (Math.abs(P.d) > 4.6) return P.d > 0 ? -1 : 1; let l = 0, r = 0; for (const h of W.sim.horses) if (h !== P && Math.abs(h.s - P.s) < 5) h.d > P.d ? r++ : l++; return r === l ? (P.d > 0 ? -1 : 1) : r < l ? 1 : -1; };
 
@@ -49,6 +51,14 @@ export function createCameras(W) {
       const g = onBridge(P.s) ? b[1] - 1.1 : height(a[0], a[2]) + .3; if (a[1] < g) a[1] = g; place(tall() ? 62 : 46); pp.speed = .12;
     },
   };
+  function apply(P, dt) {
+    const g = adj(), q = fresh ? 1e3 : 9; now.k = damp(now.k, g.k, q, dt); now.yaw = damp(now.yaw, g.yaw, q, dt); now.pitch = damp(now.pitch, g.pitch, q, dt); if (Math.abs(now.k - 1) + Math.abs(now.yaw) + Math.abs(now.pitch) < .002) return;
+    if (FIXED.test(shot)) { C.fov = clamp(lastFov * now.k, 8, 90); return; }        // máy đặt cố định: chỉ đổi ống kính
+    const p = toWorld(P.s, P.d, 1.2 + P.h * .6, []); let x = a[0] - p[0], y = a[1] - p[1], z = a[2] - p[2]; const r0 = Math.hypot(x, y, z), far = Math.min(r0 * now.k, 60) / r0, cs = Math.cos(now.yaw), sn = Math.sin(now.yaw), e0 = Math.asin(clamp(y / r0, -1, 1)), e1 = clamp(e0 + now.pitch, -.15, 1.35), r = r0 * far, h = Math.atan2(x, z) + now.yaw;
+    a[0] = p[0] + Math.sin(h) * Math.cos(e1) * r; a[1] = p[1] + Math.sin(e1) * r; a[2] = p[2] + Math.cos(h) * Math.cos(e1) * r; const g0 = onBridge(P.s) ? p[1] - 1.05 : height(a[0], a[2]) + .3; if (a[1] < g0) a[1] = g0;
+    // điểm nhìn: xoay cùng máy, kéo dần về con ngựa khi đã xoay lệch nhiều
+    const w = Math.min(1, (Math.abs(now.yaw) + Math.abs(now.pitch)) * 1.2); x = b[0] - p[0]; y = b[1] - p[1]; z = b[2] - p[2]; b[0] = p[0] + (x * cs + z * sn) * (1 - w); b[1] = p[1] + y * (1 - w); b[2] = p[2] + (z * cs - x * sn) * (1 - w); place(lastFov, lastRoll); if (pp.aperture) { pp.focus = r; if (now.k > 1.5) pp.aperture = 0; }
+  }
   const cut = (n, l = 6) => { shot = n; age = 0; len = l; fresh = true; W.post.cut(); };
   /** Đạo diễn: chọn cảnh theo việc sắp xảy ra trước, hết việc thì xoay vòng. */
   function direct(P) {
@@ -67,15 +77,15 @@ export function createCameras(W) {
   SHOTS.grid = (dt, P) => { const k = Math.min(1, age / 4); toWorld(P.s + 13 - k * 3 + Math.max(0, P.s) * .7, 5.5 - k * 2, 1.4 + k * .5, a); toWorld(2 + P.s * .8, -.5, 1.5, b); place(tall() ? 66 : 46); pp.speed = 0; };
   return {
     orbit, get view() { return view; }, get shot() { return shot; },
-    set(v) { view = v; age = 0; fresh = true; shot = v === 'auto' ? '' : v; W.post.cut(); if (v === 'auto') len = 0; },
+    set(v) { if (v === view) delete ADJ[v]; view = v; age = 0; fresh = true; shot = v === 'auto' ? '' : v; W.post.cut(); if (v === 'auto') len = 0; },
     shake(k) { shake = Math.max(shake, k); }, cut, arrive() { cut('arrive', 99); }, tower() { cut('tower', 99); },
-    drag(dx, dy) { orbit.yaw -= dx * .006; orbit.pitch = clamp(orbit.pitch + dy * .004, -.12, 1.35); moving = 1.5; }, zoom(k) { orbit.r = clamp(orbit.r * k, 2.6, 40); },
+    drag(dx, dy) { if (view !== 'free') { const g = adj(); g.yaw -= dx * .006; g.pitch = clamp(g.pitch + dy * .004, -1, 1.2); return; } orbit.yaw -= dx * .006; orbit.pitch = clamp(orbit.pitch + dy * .004, -.12, 1.35); moving = 1.5; }, zoom(k) { if (view !== 'free') { const g = adj(); g.k = clamp(g.k * k, .4, 6); return; } orbit.r = clamp(orbit.r * k, 2.6, 40); },
     /** end: '' trong lúc đua, 'finish' | 'arrive' | 'tower' khi về đích. dt là thời gian thật. */
     update(dt, P, end) {
       moving = Math.max(0, moving - dt); pp.aperture = 0; pp.shutter = shot === 'hoof' ? SH * .3 : SH; if (P.i !== target) { if (target >= 0 && view !== 'free') { fresh = true; W.post.cut(); if (view === 'auto' && !/jump|gate|bridge/.test(shot)) age = Math.min(age, len * .5); } target = P.i; }
       if (Math.abs(S.s - P.s) > 40 && /side|drone|head/.test(shot)) fresh = true;                 // vừa tua cuộc đua
       if (end && view !== 'free') { if (shot !== end) cut(end, 99); } else if (view === 'auto') direct(P); else if (shot !== view) cut(view, 99);
-      (SHOTS[shot] || SHOTS.chase)(dt, P); fresh = false; age += dt; if (shake > .02) { shake *= Math.exp(-6 * dt); const j = shake * .05, t = age * 60; C.position.y += j * Math.sin(t * 1.2); C.rotateZ(j * .25 * Math.sin(t)); }
+      (SHOTS[shot] || SHOTS.chase)(dt, P); if (shot !== 'free') apply(P, dt); fresh = false; age += dt; if (shake > .02) { shake *= Math.exp(-6 * dt); const j = shake * .05, t = age * 60; C.position.y += j * Math.sin(t * 1.2); C.rotateZ(j * .25 * Math.sin(t)); }
       pp.letterbox = damp(pp.letterbox, (end || shot === 'grid') && !tall() ? .7 : 0, 4, dt);
     },
   };
