@@ -2,6 +2,8 @@
 // Vải và dây đai được may trực tiếp trên lưới ngựa gốc (bắn tia lấy bề mặt + trọng số xương); mảnh cứng do models/decor.mjs dựng bằng sculta.
 import * as THREE from 'three';
 import bytes from '../public/models/decor.glb';
+import maskBytes from '../public/models/mask.glb';
+import { FIT } from './maskfit.js';
 
 /** Danh mục cho giao diện: [khoá, tên nhóm, tên từng món]. Số thứ tự món = giá trị lưu trong wear. */
 import { STYLES, DYES } from './hair.js';
@@ -13,12 +15,13 @@ export const CATALOG = [
   ['paint', 'Vẽ thân', ['Không vẽ', 'Vằn chiến', 'Xoáy ốc', 'Ngôi sao', 'Tia chớp']],
   ['wrap', 'Chân', ['Để trần', 'Băng chân']],
   ['hair', 'Kiểu tóc', STYLES],
-  ['dye', 'Màu nhuộm', DYES]];
-const LOOKS = [[4, 1, 0, 1, 0, 1, 1, 6], [0, 0, 1, 2, 4, 0, 0, 0], [3, 2, 0, 1, 0, 0, 3, 1], [2, 1, 0, 1, 0, 1, 0, 0], [0, 3, 3, 3, 2, 0, 2, 2], [1, 1, 2, 1, 0, 1, 0, 0], [0, 0, 0, 1, 1, 0, 4, 4], [2, 2, 0, 1, 0, 1, 0, 0], [0, 1, 1, 0, 0, 1, 5, 3], [3, 1, 2, 2, 0, 0, 1, 5], [0, 3, 0, 2, 3, 0, 6, 0], [4, 2, 1, 3, 0, 1, 3, 2]];
+  ['dye', 'Màu nhuộm', DYES],
+  ['mask', 'Mặt nạ', ['Không đeo', 'Spider-Man', 'Batman']]];
+const LOOKS = [[4, 1, 0, 1, 0, 1, 1, 6, 0], [0, 0, 1, 2, 4, 0, 0, 0, 0], [3, 2, 0, 1, 0, 0, 3, 1, 2], [2, 1, 0, 1, 0, 1, 0, 0, 0], [0, 3, 3, 3, 2, 0, 2, 2, 0], [1, 1, 2, 1, 0, 1, 0, 0, 1], [0, 0, 0, 1, 1, 0, 4, 4, 0], [2, 2, 0, 1, 0, 1, 0, 0, 0], [0, 1, 1, 0, 0, 1, 5, 3, 2], [3, 1, 2, 2, 0, 0, 1, 5, 0], [0, 3, 0, 2, 3, 0, 6, 0, 1], [4, 2, 1, 3, 0, 1, 3, 2, 0]];
 /** Bộ đồ có sẵn của con i, màu lấy theo màu đội. */
 export const wearDefault = (i, s) => ({ ...Object.fromEntries(CATALOG.map(([k], q) => [k, LOOKS[i % 12][q]])), a: s.a, b: s.b, c: s.c });
 
-const M = { cloth: 0, leather: 1, fleece: 2, steel: 3, brass: 4, silk: 5, feather: 6, petal: 7, leaf: 8, glass: 9, strap: 10, petal2: 11, hair: 12 };
+const M = { cloth: 0, leather: 1, fleece: 2, steel: 3, brass: 4, silk: 5, feather: 6, petal: 7, leaf: 8, glass: 9, strap: 10, petal2: 11, hair: 12, spider: 13, bat: 14 };
 export const DECOR_V = `
  uniform float uTime, uSpd; uniform vec3 uSway, uGust;
  // aC.b: độ mềm (0 dính thân, 1 đầu tự do), aC.a: pha riêng. Vật treo lắc theo con lắc tính ở CPU, vải thêm sóng gió.
@@ -26,7 +29,12 @@ export const DECOR_V = `
   vec3 o = vec3( s.x, 0., s.z ) * l; o.y = -l * .5 * dot( s.xz, s.xz ) + abs( s.y ) * l * .3;
   float w = uTime * ( 7. + 9. * uSpd ); o += cl * f * vec3( sin( w + q.z * 9. + q.y * 7. + ph ) * ( .022 + .035 * uSpd ), sin( w * .8 + q.z * 8. + ph ) * ( .010 + .020 * uSpd ), sin( w * .7 + q.y * 9. + ph ) * .015 - uSpd * .10 * f ) + cl * f * uGust * .35; return o; }`;
 export const DECOR_F = `
+ #define FIT_S0 ${FIT.s0.toFixed(3)}
+ #define FIT_S1 ${FIT.s1.toFixed(3)}
  uniform vec3 uA, uB, uCc, uRoot, uTip; uniform vec2 uKind; uniform sampler2D uNum; float gKill = 0.;
+ float ln( float d, float w ) { float e = max( fwidth( d ), 1e-5 ); return 1. - smoothstep( w - e, w + e, abs( d ) ); }
+ // khoảng cách gần đúng tới con dơi (x ngang, y lên), rộng 2 đơn vị
+ float batShape( vec2 q ) { q.x = abs( q.x ); float d = ( length( q / vec2( 1., .56 ) ) - 1. ) * .56; d = max( d, .30 - length( ( q - vec2( .46, -.56 ) ) / vec2( 1.15, 1. ) ) ); d = max( d, .24 - length( q - vec2( .0, -.70 ) ) ); d = max( d, .27 - length( ( q - vec2( .40, .58 ) ) / vec2( 1., .9 ) ) ); float ear = max( abs( q.x - .085 ) * 2.2 + ( q.y - .48 ), -q.y ); return min( d, ear ); }
  float st( float x ) { return smoothstep( -.004, .004, x ); }
  float star( vec2 p, float r ) { float a = atan( p.x, p.y ), n = 6.28318 / 5.; a = mod( a + n * .5, n ) - n * .5; vec2 q = length( p ) * vec2( cos( a ), abs( sin( a ) ) ); return smoothstep( .003, -.003, dot( q - vec2( r, 0. ), normalize( vec2( .588, .95 ) ) ) ); }
  float motif( float k, float x, float y ) {
@@ -51,6 +59,20 @@ export const DECOR_MAIN = `
  else if ( id == 8. ) { col = vec3( .055, .13, .035 ) * ( .7 + .6 * n2.r ); rough = .5; }
  else if ( id == 9. ) { float fz = pow( clamp( dot( normal, normalize( vViewPosition ) ), 0., 1. ), 1.6 ), fl = texture2D( uNoise, vec2( atan( p.x, p.z ) * .32, p.y * .3 - uTime * .55 ) ).r; float core = smoothstep( .45, 1.1, fl * .5 + fz * .85 ); emi = mix( vec3( 1., .13, .01 ), vec3( 1., .36, .06 ), core ) * ( .8 + 3.4 * core * core ) * uEmber; col = vec3( .02, .012, .008 ); rough = .08; }
  else if ( id == 10. ) { float e = min( uvq.y, 1. - uvq.y ); col = vec3( .060, .026, .012 ) * ( .7 + .6 * n2.r ); rough = .38; hgt = smoothstep( 0., .12, e ) * .0012 + n3.r * .0003; float sti = step( abs( e - .16 ), .035 ) * step( .5, fract( uvq.x * 90. ) ); col = mix( col, vec3( .42, .33, .22 ), sti * .7 ); }
+ else if ( id == 13. || id == 14. ) { // mũ trùm: uvq = ( dọc sống mũi, vòng quanh từ đỉnh, lệch so với mắt theo hai chiều ); x < -.5 là tai
+  float s = uvq.x, a = uvq.y, weave = sin( p.x * 1900. ) * sin( p.y * 1900. + p.z * 700. ); bool ear = s < -.5; vec2 e = uvq.zw;
+  if ( id == 13. ) { col = vec3( .46, .008, .012 ) * ( .9 + .2 * n2.r );
+   vec2 c = vec2( a, s - .10 ); float d = length( c ), an = atan( c.x, c.y ), k = an / .392699, sag = sin( fract( k ) * 3.14159 );
+   float spoke = ( fract( k + .5 ) - .5 ) * .392699 * d, q = d + .010 * sag, ring = ( fract( q / .042 ) - .5 ) * .042; float web = max( ln( spoke, .0017 ), ln( abs( ring ) - .021, .0015 ) );
+   if ( ear ) web = max( ln( ( fract( a * 8. ) - .5 ) / 8., .006 ), ln( ( fract( p.y / .035 ) - .5 ) * .035, .0016 ) );
+   col = mix( col, vec3( .012, .006, .008 ), web * .95 ); hgt = web * .0016 + weave * .0001; rough = .5; shine = .9;
+   if ( ! ear ) { // tròng trắng hình giọt nước, viền đen dày, chếch xuống sống mũi
+    vec2 r = mat2( .82, .57, -.57, .82 ) * vec2( e.x, e.y ); float sd = length( r / vec2( .066, .040 * ( 1. - .45 * clamp( r.x / .066, -1., 1. ) ) ) ) - 1.;
+    float rim = 1. - smoothstep( .36, .40, sd ), lens = 1. - smoothstep( -.02, .02, sd ); col = mix( col, vec3( .006 ), rim ); vec3 lc = vec3( .78, .80, .84 ) * ( .86 + .14 * ( sin( r.x * 1100. ) * sin( r.y * 1100. ) * .5 + .5 ) ); col = mix( col, lc, lens ); rough = mix( rough, .22, lens ); hgt = mix( hgt, .003, rim - lens ); } }
+  else { col = vec3( .016, .018, .026 ) * ( .8 + .5 * n2.r ); rough = .42 + .2 * n1.r; hgt = n3.r * .0005 + weave * .0001; shine = 1.3;
+   if ( ! ear ) { vec2 r = mat2( .87, -.50, .50, .87 ) * vec2( e.x, e.y ); float sd = length( r / vec2( .036, .021 * ( 1. - .5 * abs( r.x / .036 ) ) + .002 ) ) - 1.; if ( sd < 0. ) gKill = 1.; float rim = 1. - smoothstep( .30, .40, sd ); col = mix( col, vec3( .75, .76, .80 ) * step( sd, .42 ), rim * step( .0, sd ) );
+    vec2 b = vec2( a, .045 - s ); float oval = length( b / vec2( .070, .046 ) ) - 1.; float y = 1. - smoothstep( -.03, .03, oval ); col = mix( col, vec3( .93, .66, .02 ), y ); float bat = 1. - smoothstep( -.03, .03, batShape( b / .060 ) ); col = mix( col, vec3( .006 ), bat * y ); col = mix( col, vec3( .006 ), ln( oval, .09 ) ); hgt = mix( hgt, .0022, y ); rough = mix( rough, .35, y ); } }
+  float edge = ear ? 0. : max( 1. - smoothstep( 0., .012, s - FIT_S0 ), 1. - smoothstep( 0., .016, FIT_S1 - s ) ); col = mix( col, vec3( .008 ), edge ); hgt += edge * .0015; }
  else if ( id == 12. ) { float s1 = texture2D( uNoise, vec2( uvq.x * .06 + uvq.y * .9, uvq.x * .35 - uvq.y * 1.4 ) ).g, s2 = texture2D( uNoise, vec2( uvq.y * .35 + uvq.x * .1, uvq.x * .05 ) ).g; col = mix( uRoot, uTip, clamp( uvq.z + ( s2 - .5 ) * .4, 0., 1. ) ) * ( .45 + .5 * s1 + .4 * s2 ); hgt = s1 * .0012; rough = .6; shine = 1.2; }
  if ( metal < .5 && id != 9. ) { col *= mix( .6, 1., smoothstep( .1, .7, gAO ) ) * ( 1. - .35 * uWet ); rough = mix( rough, rough * .6, uWet * .7 ); }
  gS = vec4( .05 * shine, 24., .30 * shine, 7. ); gRim = id == 0. || id == 5. || id == 6. ? .55 : .12; diffuseColor.rgb = col; float gRough = rough, gHgt = hgt, gMetal = metal; vec3 gEmi = emi;`;
@@ -59,6 +81,7 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 
 
 export async function createDecor(ctx, { S, bones, ix, sphere }) {
   const glb = await ctx.loadGLB(bytes), parts = {}; glb.scene.traverse((o) => { if (o.isMesh) { const [n, m] = (o.userData.name || o.name).split(':'); (parts[n] ??= []).push({ m: M[m], P: o.geometry.attributes.position.array, N: o.geometry.attributes.normal.array, I: o.geometry.index.array }); } });
+  const masks = {}; (await ctx.loadGLB(maskBytes)).scene.traverse((o) => { if (o.isMesh) { const [n, m] = (o.userData.name || o.name).split('__'); (masks[m] ??= []).push({ ear: n.startsWith('ear'), P: o.geometry.attributes.position.array, N: o.geometry.attributes.normal.array, I: o.geometry.index.array }); } });
   const empty = new THREE.BufferGeometry(), items = new Map(), cache = new Map();
   /** Bộ gom đỉnh */
   const Mesh = () => ({ p: [], n: [], c: [], r: [], j: [], w: [], i: [], v(p, n, mat, wt, { ao = 1, flex = 0, ph = 0, uv = [0, 0, 0, 0] } = {}) { this.p.push(...p); this.n.push(...n); this.c.push(ao * 255, mat, cl(flex, 0, 1) * 255, ph * 255); this.r.push(...uv); this.j.push(...wt.j); this.w.push(...wt.w); return this.p.length / 3 - 1; }, q(a, b, c, d) { this.i.push(a, b, c, a, c, d); } });
@@ -78,7 +101,10 @@ export async function createDecor(ctx, { S, bones, ix, sphere }) {
   const girth = (g, z, w, mat = M.strap, lift = .004) => ribbon(g, loop([0, 1.32, z], [0, 1, 0], [1, 0, 0], 36), w, .005, mat, { closed: true, lift });
 
   // ---------- từng món
+  /** mũ trùm: vỏ đã đo sẵn theo đầu ngựa (models/mask.mjs), ở đây chỉ gán xương và toạ độ để vẽ hoạ tiết */
+  const mask = (g, kind) => { const CA = Math.cos(-.395), SA = Math.sin(-.395), [es, ea] = FIT.eye; for (const q of masks[kind]) { const b = g.p.length / 3; for (let i = 0; i < q.P.length; i += 3) { const p = [q.P[i], -q.P[i + 2], q.P[i + 1]], dy = p[1] - 2.06, dz = p[2] - 1.30, s = dz * CA + dy * SA, u = -dz * SA + dy * CA, a = Math.abs(Math.atan2(p[0], u - (-.012 - .05 * Math.max(0, (s - .15) / .2)))) * .095; g.v(p, [q.N[i], -q.N[i + 2], q.N[i + 1]], M[kind], S.near(p), { uv: q.ear ? [-1, p[0] * 6, 1, 1] : [s, a, s - es, a - ea] }); } for (const i of q.I) g.i.push(i + b); } };
   const B = {
+    mask1(g) { mask(g, 'spider'); }, mask2(g) { mask(g, 'bat'); },
     back1(g) { const sp = S.ray([0, 2.6, .10], [0, -1, 0]).p[1], dy = sp - 1.615, dz = .13; for (const q of parts.saddle) { const b = g.p.length / 3; for (let i = 0; i < q.P.length; i += 3) { const p = [q.P[i] - .0105, q.P[i + 1] + dy + (q.m === M.leather ? .008 : 0), q.P[i + 2] + dz]; const s = p[0] < 0 ? -1 : 1, h = Math.abs(p[0]) > .02 ? S.ray([s * 1.2, p[1], p[2]], [-s, 0, 0]) : null, mn = q.m === M.leather ? .022 : .008; if (h && Math.abs(h.p[0]) + mn > Math.abs(p[0]) && p[1] < sp - .06) p[0] = s * (Math.abs(h.p[0]) + mn); const wt = S.near(p); g.v(p, [q.N[i], q.N[i + 1], q.N[i + 2]], q.m, wt, { uv: [.5, .5, 0, 0] }); } for (const i of q.I) g.i.push(i + b); }
       girth(g, .30, .075); for (const s of [-1, 1]) { const a = side(s, [[.20, 1.50], [.22, 1.24]], 6).map((h) => ({ ...h, p: [h.p[0] + s * .030, h.p[1], h.p[2]] })); ribbon(g, a, .024, .003, M.strap); const e = a.at(-1); put(g, 'iron', [e.p[0], e.p[1] + .012, e.p[2]], [0, 1, 0], e, { hang: 1.02, ph: .5 + s * .2, fwd: [1, 0, 0] }); } },
     back2(g) { drape(g, -.34, .44, () => 1.10, { nz: 12, na: 12 }); girth(g, .22, .085, M.silk, .022); },
@@ -100,7 +126,7 @@ export async function createDecor(ctx, { S, bones, ix, sphere }) {
   };
   const item = (k) => { if (!items.has(k)) { const g = Mesh(); B[k]?.(g); items.set(k, g); } return items.get(k); };
   /** Gộp các món đang mặc thành một lưới duy nhất (1 lần vẽ cho mỗi con). */
-  const build = (w) => { const L = [w.back && 'back' + w.back, w.head && 'head' + w.head, w.neck && 'neck' + w.neck, w.mane === 3 && 'mane3'].filter(Boolean), key = L.join(); if (!L.length) return empty; if (cache.has(key)) return cache.get(key); const G = L.map(item), n = G.reduce((a, g) => a + g.p.length / 3, 0), g = new THREE.BufferGeometry(), cat = (k, C, s, nr) => { const a = new C(n * s); let o = 0; for (const q of G) { a.set(q[k], o); o += q[k].length; } g.setAttribute({ p: 'position', n: 'normal', c: 'aC', r: 'aR', j: 'skinIndex', w: 'skinWeight' }[k], new THREE.BufferAttribute(a, s, nr)); };
+  const build = (w) => { const L = [w.back && 'back' + w.back, w.mask && 'mask' + w.mask, w.head && !w.mask && 'head' + w.head, w.neck && 'neck' + w.neck, w.mane === 3 && 'mane3'].filter(Boolean), key = L.join(); if (!L.length) return empty; if (cache.has(key)) return cache.get(key); const G = L.map(item), n = G.reduce((a, g) => a + g.p.length / 3, 0), g = new THREE.BufferGeometry(), cat = (k, C, s, nr) => { const a = new C(n * s); let o = 0; for (const q of G) { a.set(q[k], o); o += q[k].length; } g.setAttribute({ p: 'position', n: 'normal', c: 'aC', r: 'aR', j: 'skinIndex', w: 'skinWeight' }[k], new THREE.BufferAttribute(a, s, nr)); };
     cat('p', Float32Array, 3); cat('n', Float32Array, 3); cat('c', Uint8Array, 4, true); cat('r', Float32Array, 4); cat('j', Uint8Array, 4); cat('w', Float32Array, 4); const I = []; let b = 0; for (const q of G) { for (const i of q.i) I.push(i + b); b += q.p.length / 3; } g.setIndex(n > 65535 ? new THREE.BufferAttribute(new Uint32Array(I), 1) : new THREE.BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = sphere; cache.set(key, g); return g; };
   return { empty, build };
 }
