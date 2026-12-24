@@ -23,17 +23,18 @@ export const DECOR_V = `
   vec3 o = vec3( s.x, 0., s.z ) * l; o.y = -l * .5 * dot( s.xz, s.xz ) + abs( s.y ) * l * .3;
   float w = uTime * ( 7. + 9. * uSpd ); o += cl * f * vec3( sin( w + q.z * 9. + q.y * 7. + ph ) * ( .022 + .035 * uSpd ), sin( w * .8 + q.z * 8. + ph ) * ( .010 + .020 * uSpd ), sin( w * .7 + q.y * 9. + ph ) * .015 - uSpd * .10 * f ) + cl * f * uGust * .35; return o; }`;
 export const DECOR_F = `
- uniform vec3 uA, uB, uCc, uRoot, uTip; uniform vec2 uKind; uniform sampler2D uNum;
+ uniform vec3 uA, uB, uCc, uRoot, uTip; uniform vec2 uKind; uniform sampler2D uNum; float gKill = 0.;
  float st( float x ) { return smoothstep( -.004, .004, x ); }
  float star( vec2 p, float r ) { float a = atan( p.x, p.y ), n = 6.28318 / 5.; a = mod( a + n * .5, n ) - n * .5; vec2 q = length( p ) * vec2( cos( a ), abs( sin( a ) ) ); return smoothstep( .003, -.003, dot( q - vec2( r, 0. ), normalize( vec2( .588, .95 ) ) ) ); }
  float motif( float k, float x, float y ) {
   if ( k == 1. ) return st( sin( x * 34. ) * .08 ); if ( k == 2. ) return st( .030 - abs( mod( y + abs( mod( x, .3 ) - .15 ), .16 ) - .08 ) ); if ( k == 3. ) { vec2 g = vec2( x, y ) / .24; g.x += .5 * mod( floor( g.y ), 2. ); return star( ( fract( g ) - .5 ) * .24, .062 ); }
   if ( k == 4. ) return st( sin( ( x + y ) * 26. ) * .08 ); if ( k == 5. ) return st( sin( y * 40. ) * .08 ); if ( k == 6. ) return st( sin( x * 30. ) * sin( y * 30. ) * .08 ); if ( k == 7. ) { vec2 g = vec2( x, y ) / .12; g.x += .5 * mod( floor( g.y ), 2. ); return st( .030 - length( fract( g ) - .5 ) * .12 ); }
   if ( k == 9. ) { vec2 g = abs( fract( vec2( x, y ) / .26 ) - .5 ) * .26; return max( st( .014 - g.x ) * st( .06 - g.y ), st( .014 - g.y ) * st( .06 - g.x ) ); } if ( k == 10. || k == 11. ) { vec2 g = abs( fract( vec2( x / .17, y / .24 ) ) - .5 ); return st( ( .36 - g.x - g.y ) * .1 ); } return 0.; }`;
+// Không discard giữa chừng: bước sau còn lấy đạo hàm (dFdx) của độ gồ, điểm bị bỏ sớm sẽ trả số rác trên GPU thật và hoá viền đen. Đánh dấu gKill rồi bỏ ở cuối shader.
 export const DECOR_MAIN = `
  vec3 p = vR; float id = floor( vC.g * 255. + .5 ); vec4 uvq = vRg; gAO = vC.r; vec3 col = vec3( .5 ); float rough = .6, metal = 0., hgt = 0., shine = 0.; vec3 emi = vec3( 0. ); vec4 n1 = tri( p, 2.3 ), n2 = tri( p + .2, 9. ), n3 = tri( p, 38. );
  if ( id < .5 ) { // vải: u dọc thân, v từ sống lưng xuống, w cách mép, k: 0 chăn, 1 áo choàng
-  float x = uvq.x, y = abs( uvq.y ), e = uvq.z, big = uvq.w; float hem = big > .5 ? .055 + .030 * abs( sin( x * 15.7 ) ) : .004; if ( e < hem ) discard;
+  float x = uvq.x, y = abs( uvq.y ), e = uvq.z, big = uvq.w; float hem = big > .5 ? .055 + .030 * abs( sin( x * 15.7 ) ) : .004; if ( e < hem ) gKill = 1.;
   float m = motif( uKind.x, x + .02, y ); col = mix( uA, uB, m * ( big > .5 ? 1. : .0 ) ); float tr = e - hem; col = mix( col, uB, st( .034 - tr ) ); if ( big > .5 ) { float g = st( .010 - abs( tr - .042 ) ); col = mix( col, vec3( .80, .52, .20 ), g ); metal = g; rough = mix( .7, .35, g ); }
   if ( big < .5 ) { vec2 q = vec2( ( x - .05 ) * sign( uvq.y ) * -1. / .30 + .5, ( y - .22 ) / .24 ); if ( q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. ) { float nm = texture2D( uNum, ( q + vec2( mod( uKind.y, 4. ), floor( uKind.y / 4. ) ) ) / vec2( 4., 3. ) ).r; col = mix( col, uB, nm ); } }
   float wv = sin( x * 900. ) * sin( y * 900. ); hgt = n3.g * .0006 + wv * .00015 + ( n1.r - .5 ) * .004 * big; rough = max( rough, .7 - .2 * big ) * ( 1. - metal ) + rough * metal; col *= ( .86 + .24 * n2.r ); shine = .8; if ( ! gl_FrontFacing ) col *= .45; }
@@ -41,8 +42,8 @@ export const DECOR_MAIN = `
  else if ( id == 2. ) { col = mix( vec3( .60, .57, .50 ), uA, .10 ) * ( .7 + .5 * n3.g ); rough = 1.; hgt = n3.g * .004; }
  else if ( id == 3. ) { col = vec3( .62, .61, .60 ); metal = 1.; rough = .24; }
  else if ( id == 4. ) { col = vec3( .80, .53, .22 ) * ( .6 + .5 * n1.r ); metal = 1.; rough = .26 + .22 * n2.r; }
- else if ( id == 5. ) { float e = min( uvq.y, 1. - uvq.y ); col = mix( uCc, uB, step( e, .10 ) * step( .01, e ) ) * ( .85 + .25 * n2.r ); rough = .42; shine = 1.; hgt = ( n1.r - .5 ) * .004; if ( uvq.w > .5 && uvq.x > .93 && fract( uvq.y * 13. ) < .35 ) discard; }
- else if ( id == 6. ) { float a = abs( uvq.y - .5 ) * 2.; float wd = sin( 3.1416 * pow( clamp( uvq.x, 0., 1. ), .6 ) ) * .9 + .06, barb = .16 * texture2D( uNoise, vec2( uvq.x * 2.2 - a * .16, uvq.w * .37 ) ).g; if ( a > wd - barb ) discard; col = mix( uA, uB, smoothstep( .55, .8, uvq.x + a * .1 ) ) * ( .75 + .35 * sin( ( uvq.x * 60. - a * 7. ) * 3. ) * .4 + .2 ); col = mix( col, vec3( .7, .65, .55 ), smoothstep( .10, .04, a ) * .7 ); rough = .8; shine = 1.2; }
+ else if ( id == 5. ) { float e = min( uvq.y, 1. - uvq.y ); col = mix( uCc, uB, step( e, .10 ) * step( .01, e ) ) * ( .85 + .25 * n2.r ); rough = .42; shine = 1.; hgt = ( n1.r - .5 ) * .004; if ( uvq.w > .5 && uvq.x > .93 && fract( uvq.y * 13. ) < .35 ) gKill = 1.; }
+ else if ( id == 6. ) { float a = abs( uvq.y - .5 ) * 2.; float wd = sin( 3.1416 * pow( clamp( uvq.x, 0., 1. ), .6 ) ) * .9 + .06, barb = .16 * texture2D( uNoise, vec2( uvq.x * 2.2 - a * .16, uvq.w * .37 ) ).g; if ( a > wd - barb ) gKill = 1.; col = mix( uA, uB, smoothstep( .55, .8, uvq.x + a * .1 ) ) * ( .75 + .35 * sin( ( uvq.x * 60. - a * 7. ) * 3. ) * .4 + .2 ); col = mix( col, vec3( .7, .65, .55 ), smoothstep( .10, .04, a ) * .7 ); rough = .8; shine = 1.2; }
  else if ( id == 7. || id == 11. ) { col = mix( vec3( .82, .78, .74 ), uCc, id == 7. ? .85 : .35 ) * ( .8 + .3 * n2.r ); rough = .6; shine = .6; }
  else if ( id == 8. ) { col = vec3( .055, .13, .035 ) * ( .7 + .6 * n2.r ); rough = .5; }
  else if ( id == 9. ) { float fz = pow( clamp( dot( normal, normalize( vViewPosition ) ), 0., 1. ), 1.6 ), fl = texture2D( uNoise, vec2( atan( p.x, p.z ) * .32, p.y * .3 - uTime * .55 ) ).r; float core = smoothstep( .45, 1.1, fl * .5 + fz * .85 ); emi = mix( vec3( 1., .13, .01 ), vec3( 1., .36, .06 ), core ) * ( .8 + 3.4 * core * core ) * uEmber; col = vec3( .02, .012, .008 ); rough = .08; }

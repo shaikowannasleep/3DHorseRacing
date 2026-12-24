@@ -82,6 +82,8 @@ const RE_COAT = `
  }
  #undef RE_Direct
  #define RE_Direct RE_Direct_Coat`;
+// chặn số hỏng (NaN, vô cực) trước khi vào bộ đệm HDR: một điểm hỏng sẽ loang thành quầng sáng ở bloom
+const SAFE_F = `if ( ! ( dot( outgoingLight, vec3( 1. ) ) < 300. ) ) outgoingLight = min( diffuseColor.rgb, vec3( 1. ) );\n#include <opaque_fragment>`;
 const AO_F = `reflectedLight.indirectDiffuse *= gAO; reflectedLight.indirectSpecular *= gAO * gAO; reflectedLight.directDiffuse *= mix( 1., gAO, .35 );`;
 
 const COAT_F = `
@@ -180,6 +182,7 @@ function patch(mat, un, kind) {
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <emissivemap_fragment>', D ? 'totalEmissiveRadiance += gEmi;' : '')
       .replace('#include <aomap_fragment>', AO_F)
+      .replace('#include <opaque_fragment>', (D ? 'if ( gKill > .5 ) discard;\n' : '') + SAFE_F)
       .replace('#include <logdepthbuf_fragment>', '#include <logdepthbuf_fragment>\n#include <normal_fragment_begin>\n' + (D ? DECOR_MAIN : COAT_MAIN) + '\n normal = bumpN( normal, gHgt, 1. ); gT = normalize( vT - normal * dot( vT, normal ) );');
     // normal_fragment_begin đã chèn sớm: bỏ bản gốc phía sau
     const a = s.fragmentShader.indexOf('#include <normal_fragment_begin>'), b = s.fragmentShader.lastIndexOf('#include <normal_fragment_begin>'); if (b > a) s.fragmentShader = s.fragmentShader.slice(0, b) + s.fragmentShader.slice(b + 32);
@@ -210,6 +213,7 @@ function hairMat(un, map) {
  }
  #undef RE_Direct
  #define RE_Direct RE_Direct_Hair`)
+      .replace('#include <opaque_fragment>', SAFE_F)
       .replace('#include <map_fragment>', 'vec4 sx = texture2D( map, vU ); diffuseColor.a = sx.a * ( .75 + .25 * smoothstep( 1., .7, vH.x ) ); diffuseColor.rgb = mix( uRoot, uTip, clamp( vH.x * .75 + ( vH.z - .5 ) * .5, 0., 1. ) ) * ( .45 + .85 * sx.r ) * ( 1. - .45 * uWet ) * mix( .55, 1., smoothstep( 0., .35, vH.x ) ); gT = normalize( vT ); gShift = ( sx.g - .5 ) * .34; gThin = .35 + .65 * vH.x;');
   };
   m.customProgramCacheKey = () => 'vobao-hair';

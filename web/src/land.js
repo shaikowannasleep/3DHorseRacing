@@ -21,7 +21,7 @@ float bump(vec2 u,ivec2 n,uint k,float dens){vec3 w=wo(u,n,k);float r=.25+.4*fra
 const BAKE = {
   // đất mới bừa: rãnh dọc đường chạy, vụn đất, sỏi nhỏ. 4 m x 4 m, x = ngang, y = dọc
   harrow: `vec2 bake(vec2 u){float w=fb(u,ivec2(3,2),4,11u);float x=u.x*44.+(w-.5)*1.5;float f=.5+.5*cos(6.28318*x);f=pow(f,1.5);
-   float br=smoothstep(.25,.7,fb(u,ivec2(9,7),3,21u));float h=.32+f*.27*(.35+.65*br);h+=(fb(u,ivec2(14,10),5,31u)-.5)*.42;
+   float br=smoothstep(.25,.7,fb(u,ivec2(9,7),3,21u));float h=.36+f*.11*(.35+.65*br);h+=(fb(u,ivec2(14,10),5,31u)-.5)*.42;
    vec2 uu=u+(vec2(fb(u,ivec2(64),3,65u),fb(u,ivec2(64),3,66u))-.5)*.022;float c=max(bump(uu,ivec2(56),41u,.3)*.26,bump(uu,ivec2(110),43u,.5)*.17);h+=c*(.5+.5*f);h+=(fb(u,ivec2(120),3,45u)-.5)*.2;float st=bump(u+.013,ivec2(38),47u,.03);h=max(h,h+st*.42);
    return vec2(h,.5+.35*(fb(u,ivec2(24),3,51u)-.5)*2.+step(.02,st)*.5-(c>.1?.12:0.));}`,
   // đất bị giẫm nát: dấu móng ngựa hình lưỡi liềm, cục đất hất ngược
@@ -155,7 +155,7 @@ void dirt(inout vec3 col){
   vec4 A=texture2D(tHarrow,u),B=texture2D(tChurn,uc),B2=texture2D(tChurn,vec2(-u.x,u.y)*.61+vec2(.27,.43));
   float sel=smoothstep(.38,.62,m2.b*.7+m3.g*.3);vec4 Bm=mix(B,vec4(1.-B2.x,B2.yzw),sel);
   float hb=clamp((ch-.5)*1.7+.5+(Bm.b-A.b)*.8,0.,1.);hb=smoothstep(.2,.8,hb);vec4 q=mix(A,Bm,hb);float h=q.b;
-  vec4 fd=texture2D(tChurn,u.yx*5.3+.21);float nf=1.-smoothstep(3.,11.,dist);vec3 n=nrm(q,1.25*mix(1.,.5,smoothstep(9.,42.,dist)));n=normalize(n+vec3(fd.xy*2.-1.,0.)*.8*nf);
+  vec4 fd=texture2D(tChurn,u.yx*5.3+.21);float nf=1.-smoothstep(3.,11.,dist);vec3 n=nrm(q,1.25*mix(1.,.22,smoothstep(5.,28.,dist)));n=normalize(n+vec3(fd.xy*2.-1.,0.)*.8*nf);
   // vết xe ngựa ở vạch xuất phát
   float rf=(1.-smoothstep(18.,85.,s+m2.r*30.))*smoothstep(-42.,-34.,s);float rut=0.,ox=0.;
   if(rf>.0){for(int i=0;i<2;i++){float c=i==0?3.1+.7*sin(s*.045)+.25*sin(s*.19):-4.6+.9*sin(s*.037+2.)+.2*sin(s*.23);for(int j=0;j<2;j++){float x=d-c+(j==0?.78:-.78);float r=rutP(x);rut=max(rut,r);ox+=r*x*9.;}}rut*=rf;n=normalize(vec3(n.xy*(1.-.6*rut)+vec2(ox*rf*.55,0.),n.z));}
