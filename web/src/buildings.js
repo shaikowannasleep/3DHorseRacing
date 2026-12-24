@@ -5,13 +5,15 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import stableB from '../public/models/stable.glb';
 import arenaB from '../public/models/arena.glb';
 import propsB from '../public/models/props.glb';
+import mapsB from '../public/models/maps.glb';
+import { dress } from './scenery.js';
 import texGLSL from './shaders/build_tex.glsl';
-import { frame, toWorld, toCourse, height, GATES, BRIDGE } from './course.js';
+import { frame, toWorld, toCourse, height, GATES, BRIDGE, MAP } from './course.js';
 
 // ------------------------------------------------------------ vật liệu: 1 vật liệu duy nhất, 24 lớp trong mảng texture
 const LAYERS = ['wood_grey', 'wood_beam', 'paint_white', 'paint_red', 'paint_green', 'stone', 'ashlar', 'cobble', 'shingle', 'tin', 'iron', 'steel', 'straw', 'bale', 'rope', 'cloth', 'leather', 'bronze', 'plaster', 'brush', 'bark', 'glass', 'water', 'lampglass', 'ember'];
 const TILE = [[2.4, .8], [2.4, .8], [2.4, .8], [2.4, .8], [2.4, .8], [2.4, 2.4], [2.4, 2.4], [2, 2], [2.4, .6], [1.824, 3.6], [.6, .6], [.8, .8], [1.4, 1.4], [1.05, 1.05], [.1, .1], [1.2, 1.2], [.3, .3], [1.2, 1.2], [1.6, 1.6], [1.2, 1.2], [1.6, 1.2], [1.5, 1.5], [2, 2], [1, 1], [1.2, 1.2]];
-const PAL = ['#ffffff', '#b8860b', '#7a1712', '#17324f', '#1d4a33', '#c9a227', '#5b2a55', '#2a2a2e', '#d9cfb8', '#8a3b1c', '#40606a', '#9c9a90'].map((c) => new THREE.Color(c));
+const PAL = ['#ffffff', '#b8860b', '#7a1712', '#17324f', '#1d4a33', '#c9a227', '#5b2a55', '#2a2a2e', '#d9cfb8', '#8a3b1c', '#40606a', '#9c9a90', '#e9e6dc', '#e2c98f', '#6fb3a4', '#c4816a', '#7fa8c4', '#b3241f', '#97948c', '#26343c', '#17181a', '#4a4440', '#e6b422', '#1f5fa8', '#6a4a30', '#5f8f2e', '#8a6c34', '#9c4b2f'].map((c) => new THREE.Color(c));
 function bake(renderer, R) {
   const mk = () => { const t = new THREE.WebGLArrayRenderTarget(R, R, LAYERS.length, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); t.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
   const out = [mk(), mk()], tmp = new THREE.WebGLRenderTarget(R, R, { count: 2, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), cam = new THREE.Camera(), sc = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); q.frustumCulled = false; sc.add(q);
@@ -36,7 +38,7 @@ function makeMaterial(sh, o = {}) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tA, tN; uniform float uWet, uTime; uniform mat4 uBarn; uniform vec3 uSunColor; uniform vec4 uFireZ, uFireK; varying vec3 vM; ${o.fhead || ''} varying vec4 vD; varying vec3 vW; ${GL_TILE}\n vec4 bA, bN; int bL; float bAO;`)
       .replace('#include <map_fragment>', `bL = int(vD.z + .5); vec2 bt = vM.xy * TILE[bL]; bA = texture(tA, vec3(bt, float(bL))); bN = texture(tN, vec3(bt, float(bL)));
         vec3 bc = bA.rgb * bA.rgb; float mac = texture(tA, vec3(vM.xy * vec2(.071, .063) + vD.y, 6.)).g; bc *= mix(.72, 1.3, mac) * mix(.80, 1.20, vD.y); bc *= mix(vec3(1.06, 1., .92), vec3(.95, 1., 1.05), fract(vD.y * 7.3));
-        int ti = int(vD.w + .5); bc = mix(bc, bc * PAL[ti] * 1.25, ti > 0 ? bA.a : 0.);
+        int ti = int(vD.w + .5); if (ti > 11) bc = PAL[ti] * mix(.78, 1.12, mac) * mix(.94, 1.06, vD.y) * mix(ti == 26 ? .10 : .7, ti == 26 ? 1.0 : 1.05, sqrt(dot(bA.rgb, vec3(.33)))); else bc = mix(bc, bc * PAL[ti] * 1.25, ti > 0 ? bA.a : 0.);
         bAO = vD.x * vD.x; float porous = bL < 9 || bL > 11 ? 1. : .25;
         float gr = smoothstep(.75, .0, vM.z + (mac - .5) * .9) * porous * (bL == 7 || bL == 12 || bL == 15 || bL > 20 ? 0. : 1.); bc = mix(bc, vec3(.115, .078, .047) * (.6 + mac), gr * .62);      // bùn đất hắt chân
         float cav = smoothstep(.2, .55, bN.a); bc *= mix(.72, 1., cav);
@@ -126,7 +128,7 @@ function impostors(renderer, P, U, seats) {                                  // 
   const uN = { value: 40 }, uE = { value: 0 }, m = new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: .42 }); m.fog = true; m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uTime: U.uTime, uNear: uN, uCheer: uE, uSunColor: U.uSunColor }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iA; attribute float iV; uniform float uTime, uNear, uCheer; varying float vX; varying float vSh;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = vec2((mod(iV, 12.) + uv.x) / 12., (floor(iV / 12.) + uv.y) * .5); vX = uv.x - .5; vSh = 1.05 + .4 * fract(iA.w * 5.7);')
       .replace('#include <beginnormal_vertex>', 'vec3 dd = cameraPosition - iA.xyz; float dl = length(dd.xz); vec3 fw = vec3(dd.x, 0., dd.z) / dl, rt_ = vec3(fw.z, 0., -fw.x); vec3 objectNormal = normalize(fw + vec3(0., .35, 0.));').replace('#include <begin_vertex>', 'float bob = pow(abs(sin(uTime * (4. + 2. * fract(iA.w * 3.1)) + iA.w * 40.)), 2.) * .16 * uCheer; float k_ = step(uNear, length(dd)); vec3 transformed = iA.xyz + (rt_ * position.x * (.94 + .12 * fract(iA.w * 9.)) + vec3(0., position.y * (.93 + .13 * fract(iA.w * 13.)) + bob, 0.)) * k_;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vX; varying float vSh;').replace('#include <map_fragment>', 'vec4 tx = texture2D(map, vMapUv); diffuseColor = vec4(tx.rgb * tx.rgb / max(tx.a * tx.a, .2) * vSh, tx.a * 1.25);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uSunColor * .035;').replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;'); };
-  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.name = 'crowd-far'; o.userData = { uN, uE, n }; return o;
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.name = 'crowd-far'; o.userData = { uN, uE, n, free: rt }; return o;
 }
 function shafts(U, inv) {                                                    // tia nắng qua cửa chuồng: giải tích, không cần shadow map
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uSunDir: U.uSunDir, uSunColor: U.uSunColor, uInv: { value: inv } }, vertexShader: 'varying vec3 vP; varying vec3 vC; void main() { vP = position; vC = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -139,8 +141,8 @@ function shafts(U, inv) {                                                    // 
 
 export async function create(ctx) {
   const { renderer, U } = ctx; let quality = ctx.quality ?? 1; const group = new THREE.Group(); group.name = 'buildings'; const R = rng(2024), P = {}, tc = {};
-  await Promise.all([protos(stableB, P), protos(arenaB, P), protos(propsB, P)]);
-  const rts = bake(renderer, quality >= 2 ? 1024 : quality === 1 ? 512 : 256);
+  if (ctx.kitP) Object.assign(P, ctx.kitP); else { await Promise.all([protos(stableB, P), protos(arenaB, P), protos(propsB, P), protos(mapsB, P)]); ctx.kitP = { ...P }; }
+  const rts = ctx.kitTex ??= bake(renderer, quality >= 2 ? 1024 : quality === 1 ? 512 : 256);
   const barnM = new THREE.Matrix4(); { const [x, , z] = toWorld(BARN.s, BARN.d); barnM.copy(mat4(x, height(x, z) + .02, z, BARN.yaw)); }
   const gz = [500, 1000, 1500].map((s) => frame(s).z), gx = [500, 1000, 1500].map((s) => frame(s).x), gy = [500, 1000, 1500].map((s) => frame(s).y), towerZ = frame(2070).z, fireK = { value: new THREE.Vector4(1, 1, 1, 0) };
   const sh = { tA: { value: rts[0].texture }, tN: { value: rts[1].texture }, uWet: U.uWet, uTime: U.uTime, uSunColor: U.uSunColor, uBarn: { value: barnM.clone().invert() }, uFireZ: { value: new THREE.Vector4(...gz, towerZ) }, uFireK: fireK };
@@ -149,9 +151,10 @@ export async function create(ctx) {
   const inst = (g, ms, o = {}) => { const m = new THREE.InstancedMesh(g, o.mat || M, Math.max(1, o.cap || ms.length)); ms.forEach((x, i) => m.setMatrixAt(i, x)); m.count = ms.length; m.castShadow = o.cast ?? true; m.receiveShadow = true; m.name = o.name || ''; if (ms.length) m.computeBoundingSphere(); group.add(m); if (o.s != null) chunks.push({ o: m, s: o.s, r: o.r || 1e9, hi: g, lo: o.lo, near: o.near || 120 }); return m; };
   const g1 = (n) => G[n] || (G[n] = single(P[n])), wAt = (m, x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(m), fl = [], cloth = [], txt = [], flame = (m, x, y, z, size, k) => { const v = wAt(m, x, y, z); fl.push({ x: v.x, y: v.y, z: v.z, size, k }); };
 
+  const NOSIDE = (d) => MAP === 'beach' && d > 16;                            // phía biển để trống
   // ================================================== NÔNG TRẠI
   add(merge([{ p: P.barn, m: barnM }]), { name: 'barn', s: BARN.s, r: 420 });
-  const farm = [], farm2 = [], put = (a, n, s, d, yaw = 0, sc = 1, h = null) => { const m = at(s, d, yaw, sc, h); a.push({ p: P[n], m }); return m; };
+  const farm = [], farm2 = [], put = (a, n, s, d, yaw = 0, sc = 1, h = null) => { if (NOSIDE(d) || (n === 'roundbale' && MAP !== 'valley' && s > 0)) return null; const m = at(s, d, yaw, sc, h); a.push({ p: P[n], m }); return m; };
   for (const z of [12.65, 4.22, -4.22, -12.65]) flame(barnM, 0, 3.64, z, .11); for (const x of [-2.75, 2.75]) flame(barnM, x, 2.95, 17.68, .11);
   put(farm, 'tackbarn', -34, -53, 1.15); const hm = put(farm2, 'house', 62, -52, 1.42); flame(hm, .95, 2.09, 4.55, .11);
   put(farm, 'trough', -47, -36, .3); put(farm, 'cart', -36, -36, 2.5); put(farm, 'roundbale', -28, -42, .4); put(farm, 'roundbale', -26.2, -42.6, .5); put(farm, 'roundbale', -27.2, -44.4, .9);
@@ -159,7 +162,7 @@ export async function create(ctx) {
   for (const [s, d, n, y] of [[-46, -45.6, 'barrel', 0], [-45.2, -46.2, 'barrel', 1], [-44.6, -45.2, 'crate', .3], [-28, -48, 'crate', .2], [-29, -47.6, 'crate', .8], [66, -45, 'barrel', 0], [-3, -15.5, 'crate', .2], [-4.2, -15.9, 'barrel', .2], [-3.4, 15.6, 'barrel', .4]]) put(s < 0 ? farm : farm2, n, s, d, y);
   { let k = 0; for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) for (let j = 0; j < 2; j++) { const m = at(-24 + i * 1.08 + r * .5, -46 - j * .5, Math.PI / 2 + (R() - .5) * .08); m.elements[13] += r * .4; farm.push({ p: P.bale, m }); k++; } }
   for (const [s, d] of [[96, 38], [118, 62], [141, 33], [168, 58], [190, 41], [232, -40], [262, -66], [288, -36], [246, 48], [300, 60]]) put(farm2, 'roundbale', s, d, R() * 3);
-  const fence = (a, s0, d0, s1, d1, skip = []) => { const [x0, , z0] = toWorld(s0, d0), [x1, , z1] = toWorld(s1, d1), L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 3), yaw = Math.atan2(-(z1 - z0), x1 - x0); for (let i = 0; i < n; i++) { if (skip.includes(i)) continue; const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n, xe = x0 + (x1 - x0) * (i + 1) / n, ze = z0 + (z1 - z0) * (i + 1) / n, y = height(x, z), ye = height(xe, ze); a.push({ p: P.fence, m: mat4(x, y, z, yaw, L / n / 3, 1, 1, 0, Math.atan2(ye - y, L / n)) }); } };
+  const fence = (a, s0, d0, s1, d1, skip = []) => { if (NOSIDE(Math.max(d0, d1))) return; const [x0, , z0] = toWorld(s0, d0), [x1, , z1] = toWorld(s1, d1), L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 3), yaw = Math.atan2(-(z1 - z0), x1 - x0); for (let i = 0; i < n; i++) { if (skip.includes(i)) continue; const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n, xe = x0 + (x1 - x0) * (i + 1) / n, ze = z0 + (z1 - z0) * (i + 1) / n, y = height(x, z), ye = height(xe, ze); a.push({ p: P.fence, m: mat4(x, y, z, yaw, L / n / 3, 1, 1, 0, Math.atan2(ye - y, L / n)) }); } };
   fence(farm2, 14, 19, 14, 70); fence(farm2, 14, 19, 86, 19, [11, 12]); fence(farm2, 86, 19, 86, 70); fence(farm2, 14, 70, 86, 70); fence(farm2, 86, 45, 210, 45); fence(farm, -8, -20, -26, -24); fence(farm2, 84, -20, 84, -62); fence(farm2, 84, -20, 214, -20); fence(farm, -112, -21, -118, -60); fence(farm, -112, -21, -92, -23);
   put(farm2, 'fgate', 49.2, 19, Math.PI / 2 - .5);
   add(merge(farm), { name: 'farm', s: -40, r: 420 }); add(merge(farm2), { name: 'farm2', s: 110, r: 480 });
@@ -191,10 +194,11 @@ export async function create(ctx) {
   const shutGate = (i, k) => { const p = ports[i]; if (!p || p.k === k) return; p.k = k; const e = k < .8 ? (k / .8) ** 2 : 1 - .035 * Math.sin((k - .8) / .2 * Math.PI), y = GATE_OPEN * (1 - e); p.me.matrix.copy(p.m); p.me.matrix.elements[13] += y; p.me.matrixWorldNeedsUpdate = true; p.top.value = LIFT_TOP - y; fireK.value.setComponent(i, Math.max(0, 1 - k * 1.25)); }; for (let i = 0; i < 3; i++) shutGate(i, 0);
 
   // ================================================== ĐỒNG CỎ: cối xay + tường đá khô + cột mốc
-  const mills = [[1085, 88, 2.9], [1190, -112, 3.3], [1290, 128, 3.0], [1395, -84, 3.5], [1540, 104, 2.8]].map(([s, d, y]) => at(s, d, y)); inst(g1('mill'), mills, { name: 'mills', s: 1310, r: 900 }); const rot = inst(g1('rotor'), mills, { name: 'rotors', s: 1310, r: 900 }), hub = new THREE.Matrix4(), hr = new THREE.Matrix4(); rot.frustumCulled = false;
-  { const w = []; const run = (s0, s1, d0, d1) => { const n = Math.round(Math.hypot(s1 - s0, d1 - d0) / 3); for (let i = 0; i < n; i++) { const [x, , z] = toWorld(s0 + (s1 - s0) * i / n, d0 + (d1 - d0) * i / n), [x1, , z1] = toWorld(s0 + (s1 - s0) * (i + 1) / n, d0 + (d1 - d0) * (i + 1) / n), y = height(x, z), y1 = height(x1, z1); w.push(mat4((x + x1) / 2, (y + y1) / 2 - .05, (z + z1) / 2, Math.atan2(-(z1 - z), x1 - x), 1.01, 1, 1, 0, Math.atan2(y1 - y, 3))); } }; run(1060, 1102, 21, 27); run(1238, 1274, -24, -21); run(1420, 1456, 22, 30); inst(g1('drywall'), w, { name: 'drywalls', s: 1260, r: 700 }); }
+  const mills = (MAP !== 'valley' ? [] : [[1085, 88, 2.9], [1190, -112, 3.3], [1290, 128, 3.0], [1395, -84, 3.5], [1540, 104, 2.8]]).map(([s, d, y]) => at(s, d, y)); inst(g1('mill'), mills, { name: 'mills', s: 1310, r: 900 }); const rot = inst(g1('rotor'), mills, { name: 'rotors', s: 1310, r: 900 }), hub = new THREE.Matrix4(), hr = new THREE.Matrix4(); rot.frustumCulled = false;
+  if (MAP === 'valley') { const w = []; const run = (s0, s1, d0, d1) => { const n = Math.round(Math.hypot(s1 - s0, d1 - d0) / 3); for (let i = 0; i < n; i++) { const [x, , z] = toWorld(s0 + (s1 - s0) * i / n, d0 + (d1 - d0) * i / n), [x1, , z1] = toWorld(s0 + (s1 - s0) * (i + 1) / n, d0 + (d1 - d0) * (i + 1) / n), y = height(x, z), y1 = height(x1, z1); w.push(mat4((x + x1) / 2, (y + y1) / 2 - .05, (z + z1) / 2, Math.atan2(-(z1 - z), x1 - x), 1.01, 1, 1, 0, Math.atan2(y1 - y, 3))); } }; run(1060, 1102, 21, 27); run(1238, 1274, -24, -21); run(1420, 1456, 22, 30); inst(g1('drywall'), w, { name: 'drywalls', s: 1260, r: 700 }); }
   { const ms = []; for (let s = 100; s < 2000; s += 100) { if (s % 500 === 0) continue; for (const d of [-12.75, 12.75]) { const m = at(s, d); ms.push(m); const v = wAt(m, 0, .62, -.118); txt.push({ t: s + 'm', x: v.x, y: v.y, z: v.z, w: .34, h: .23, yaw: frame(s).yaw + Math.PI }); } } inst(g1('milestone'), ms, { name: 'milestones', cast: false }); }
 
+  const scenery = dress(MAP, { P, at, R, inst, g1, chunks, quality });
   // ================================================== KHÁN ĐÀI + KHÁN GIẢ
   const mods = []; for (let k = 0; k < STAND.n; k++) for (const e of [1, -1]) if (!(e > 0 && k === STAND.n - 1)) mods.push({ s: STAND.s0 + k * 40, e, m: at(STAND.s0 + k * 40, STAND.d * e, e * Math.PI / 2, 1, 0) });
   const stLo = inst(g1('stand_lod'), mods.map((q) => q.m), { name: 'stands', s: 1840, r: 1000 }), stHi = inst(g1('stand'), mods.slice(0, 4).map((q) => q.m), { name: 'stands-near', s: 1840, r: 700 }); stLo.frustumCulled = stHi.frustumCulled = false; stHi.count = 0; stHi.instanceMatrix.setUsage(THREE.DynamicDrawUsage); stLo.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -213,9 +217,6 @@ export async function create(ctx) {
   const tl = new THREE.PointLight(0xff7a2a, 0, 190, 1.7); tl.position.copy(fp).y += 5; if (quality > 0) group.add(tl);
   group.add(flames(U, fl, fireK), flags(U, cloth), signs(txt)); { const f = group.getObjectByName('flags'); f.receiveShadow = true; }
 
-  // ================================================== CHƯỚNG NGẠI
-  const cap2 = 64, hd = inst(g1('hurdle'), [], { cap: cap2, name: 'hurdles' }), lg = inst(g1('log'), [], { cap: cap2, name: 'logs' }); hd.frustumCulled = lg.frustumCulled = false; const setObstacles = (list) => { let a = 0, b = 0; for (const o of list || []) { if (o.type && !/hurdle|log/.test(o.type)) continue; const w = o.w || 6, log = o.type === 'log' || (o.log ?? (Math.round(o.s) % 3 === 0)); if (log) { if (b < cap2) lg.setMatrixAt(b++, at(o.s, o.d || 0, 0, 1, 0).multiply(mat4(0, 0, 0, 0, w / 4, 1, 1))); } else { const n = Math.max(1, Math.round(w / 2)); for (let i = 0; i < n && a < cap2; i++) hd.setMatrixAt(a++, at(o.s, (o.d || 0) + (i + .5) * w / n - w / 2, 0, 1, 0).multiply(mat4(0, 0, 0, 0, w / n / 2, 1, 1))); } } hd.count = a; lg.count = b; hd.instanceMatrix.needsUpdate = lg.instanceMatrix.needsUpdate = true; };
-
   // ================================================== CẬP NHẬT
   const lp = new THREE.Vector3(1e9, 0, 0), L4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), yax = new THREE.Vector3(0, 1, 0), bi = barnM.clone().invert(), cl = new THREE.Vector3(), cnt = [0, 0, 0]; let kt = 0;
   const refill = (cam) => { const R2 = quality >= 3 ? 95 : quality === 2 ? 58 : 26; let n = 0, max = quality ? near[0].instanceMatrix.count : 0, rad = quality ? R2 : 0; cnt[0] = cnt[1] = cnt[2] = 0; if (quality) { const R3 = (R2 + 7) ** 2; for (let i = 0; i < seats.length; i += 5) { const dx = seats[i] - cam.x, dy = seats[i + 1] - cam.y, dz = seats[i + 2] - cam.z; if (dx * dx + dy * dy + dz * dz > R3) continue; const e = seats[i + 3], k = e % 3; if (cnt[k] >= max) { rad = 0; continue; } const j = cnt[k]++; v.set(seats[i], seats[i + 1], seats[i + 2]); q0.setFromAxisAngle(yax, (seats[i] < frame(1800, FX).x ? Math.PI / 2 : -Math.PI / 2) + (seats[i + 4] - .5) * .9); L4.compose(v, q0, one); near[k].setMatrixAt(j, L4); const a = P['g' + k].attributes.iP; a.array[j * 2] = e % 8; a.array[j * 2 + 1] = seats[i + 4]; n++; } }
@@ -223,7 +224,7 @@ export async function create(ctx) {
   function update(dt, t, st) {
     const cam = U.uCam?.value || ctx.camera.position, s = toCourse(cam.x, cam.z, tc).s;
     for (const c of chunks) { const d = Math.max(0, Math.abs(c.s - s) - (c.half || 0)), rr = quality >= 2 ? c.r * 1.5 : c.r; c.o.visible = c.always || d < rr; if (c.lo) c.o.geometry = d < c.near * (quality >= 2 ? 2 : 1) ? c.hi : c.lo; }
-    cl.copy(cam).applyMatrix4(bi); sf.visible = Math.abs(cl.x) < 6.9 && Math.abs(cl.z) < 17.4 && cl.y < 9;
+    scenery(t); cl.copy(cam).applyMatrix4(bi); sf.visible = Math.abs(cl.x) < 6.9 && Math.abs(cl.z) < 17.4 && cl.y < 9;
     if (s > 1250 && cam.distanceToSquared ? cam.distanceToSquared(lp) > 36 : false) { lp.copy(cam); if (s > 1500) refill(cam); let a = 0, b = 0; for (const q of mods) { const dn = Math.abs(q.s - s) < (quality >= 2 ? 95 : 32) && (quality >= 2 || a < 4); if (dn && a < stHi.instanceMatrix.count) stHi.setMatrixAt(a++, q.m); else stLo.setMatrixAt(b++, q.m); } stHi.count = a; stLo.count = b; stHi.instanceMatrix.needsUpdate = stLo.instanceMatrix.needsUpdate = true; }
     uCh.value = .45 + .55 * Math.min(1, Math.max(0, ((st?.focusS ?? s) - 1600) / 250));
     if (s > 950) for (let i = 0; i < mills.length; i++) { hub.copy(mills[i]).multiply(hr.makeTranslation(...MILL_HUB)).multiply(hr.makeRotationZ(t * (.55 + i * .07) + i)); rot.setMatrixAt(i, hub); } rot.instanceMatrix.needsUpdate = s > 950;
@@ -231,6 +232,6 @@ export async function create(ctx) {
   }
   { for (let i = 0; i < mills.length; i++) rot.setMatrixAt(i, hub.copy(mills[i]).multiply(hr.makeTranslation(...MILL_HUB)).multiply(hr.makeRotationZ(i + .4))); }
   const dir = new THREE.Vector3(0, 0, 1).transformDirection(barnM), bp = new THREE.Vector3().setFromMatrixPosition(barnM);
-  return { group, material: M, update, setObstacles, openStalls, shutGate, lightTower(k) { kt = uK.value = k; fireK.value.w = k; fire.visible = k > 0; if (k <= 0) tl.intensity = 0; }, towerTop: fp, barn: { position: bp, axis: dir, doorPosition: bp.clone().addScaledVector(dir, 17), matrix: barnM }, stats: { seats: seats.length / 5 },
+  return { group, material: M, update, openStalls, shutGate, lightTower(k) { kt = uK.value = k; fireK.value.w = k; fire.visible = k > 0; if (k <= 0) tl.intensity = 0; }, towerTop: fp, barn: { position: bp, axis: dir, doorPosition: bp.clone().addScaledVector(dir, 17), matrix: barnM }, stats: { seats: seats.length / 5 },
     setQuality(q) { quality = q; lp.set(1e9, 0, 0); far.geometry.instanceCount = Math.round(seats.length / 5 * [.5, .8, 1, 1][q]); } };
 }

@@ -205,8 +205,7 @@ export function createAudio() {
   let focus = 0;
   const event = (ev) => {
     if (!rig || ctx.state !== 'running') return; const t = ctx.currentTime, y = ev.type, mine = ev.horse == null || ev.horse === focus, p = rig;
-    if (y === 'JUMP' && mine) { p.play('whoosh', t, { g: .16, rate: 1.7 }); p.play('snort', t, { g: .1, rate: 1.15 }); } else if (y === 'LAND' && mine) for (let i = 0; i < 4; i++) p.hoof(t + [0, .035, .12, .16][i], .75 - i * .1, 0, .2);
-    else if (y === 'CLEAN_JUMP' && mine) { p.play('dan', t, { g: .16, rate: semi(12), dur: 1.1, rel: .6, wet: .5 }); p.play('dan', t + .09, { g: .16, rate: semi(19), dur: 1.3, rel: .7, wet: .5 }); }
+    if (y === 'POT' && mine) { p.hoof(t, .85, 0, .1); p.play('taiko2', t, { g: .16, rate: 1.3, lp: 500 }); } else if (y === 'SINK' && mine) { p.play('taiko2', t, { g: .3, rate: .7, lp: 420 }); p.play('snort', t + .08, { g: .16, rate: 1.1 }); for (let i = 0; i < 4; i++) p.hoof(t + [0, .04, .13, .18][i], .7 - i * .1, 0, .25); }
     else if (y === 'STUMBLE' && mine) { p.play('wood0', t, { g: .7 }); p.play('snort', t + .05, { g: .34 }); p.play('taiko2', t, { g: .4, lp: 600 }); } else if (y === 'SPLASH' && mine) { p.play('splash', t, { g: .5, rate: .7 }); p.play('splash', t + .07, { g: .35, rate: .9, pan: .3 }); }
     else if (y === 'BUMP' && (mine || ev.other === focus)) { p.play('taiko2', t, { g: clamp(.15 + ev.power * .12, .15, .5), rate: .8, lp: 700 }); p.play('snort', t + .04, { g: .2 }); } else if (y === 'SLIP' && mine) p.play('splash', t, { g: .3, rate: .6 }); else if (y === 'SPRINT' && mine) p.play('whoosh', t, { g: .2, rate: 1.1 }); else if (y === 'LEAD' && mine) p.play('whoosh', t, { g: .13, rate: 1.3, pan: .4 });
     else if (y === 'GATE_SHUT') { p.play('bell', t, { g: .42, wet: .5, rate: .84 }); p.play('boom', t, { g: .7 }); p.thunder(t + .05, 200, .9); }

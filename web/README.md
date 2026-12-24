@@ -41,3 +41,9 @@ npm install
 npm run build     # -> dist/index.html
 ```
 Ngựa và yên là model của gói *Stylized Low Poly Animated Horse Pack* (Imitation Studios) đã có sẵn trong `Assets/`. Phông chữ: Big Shoulders, Barlow Condensed (OFL).
+
+## Bản đồ và mặt đường
+- `src/course.js`: `MAPS` (thung lũng, bãi biển, ngoại ô, đồng lúa), `setMap(id)` tính lại tim đường, `height()` theo từng bản đồ, `dip()` = độ lún ổ gà và hố sụt (phải giữ cùng công thức với `dip()` trong `native/race.cpp`).
+- `world.js` `W.setMap(id)` dựng lại địa hình, cây, nước, công trình; ngựa, trời và hiệu ứng giữ nguyên. Thêm `?map=beach|suburb|paddy|valley` để mở thẳng một bản đồ.
+- Mặt đường không còn rào nhảy. Mỗi cuộc có ổ gà, hố sụt, vũng nước và bốn đoạn đường nhựa; `share` trong `MAPS` là phần đường nhựa.
+- Đạo cụ bản đồ: `models/maps.py` -> `python3 models/maps.py && node models/pack.mjs maps` -> `public/models/maps.glb`, đặt vào cảnh trong `src/scenery.js`.

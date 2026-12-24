@@ -61,12 +61,12 @@ const page = (o) => `
       <div><dt>Gió</dt><dd data-r="wi"></dd></div><div><dt>Dốc</dt><dd data-r="sl"></dd></div></dl>
     <div class="chips"><span data-r="xd">${DRAFTI}Núp gió</span><span data-r="xg">${GUSTI}Gió đẩy</span><span data-r="xb">Nước rút</span><span data-r="xs">Trượt chân</span></div>
   </div>
-  <div class="vb-env" data-r="env">${seg('weather', 'Thời tiết', o.weathers)}${seg('wind', 'Gió', o.winds)}${seg('hour', 'Giờ', o.hours)}</div>
+  <div class="vb-env" data-r="env">${seg('map', 'Bản đồ', o.maps)}${seg('weather', 'Thời tiết', o.weathers)}${seg('wind', 'Gió', o.winds)}${seg('hour', 'Giờ', o.hours)}</div>
   <div class="vb-ctl"><button class="vb-sky" data-a="env">${SKYI}<span>Thời tiết</span></button>${seg('view', 'Góc máy', o.views)}${seg('rate', 'Tốc độ', RATES)}</div>
 </section>
 <div class="vb-cap" data-r="cap"><div class="gt l"></div><div class="gt r"></div><div class="c1 vb-d" data-r="c1"></div><div class="c2" data-r="c2"></div></div>
 <div class="vb-count vb-d" data-r="count"></div>
-<section class="vb-s vb-title" data-r="title"><div class="main"><h1>${LOGO}</h1><p class="tag">Mười hai con ngựa tự do, hai nghìn mét, một cơn giông sau lưng.</p><div class="vb-pre">${seg('weather', 'Thời tiết', o.weathers)}${seg('wind', 'Gió', o.winds)}${seg('hour', 'Giờ', o.hours)}</div><div class="row">${go('Xem đua', 'js-go')}<button class="vb-alt" data-a="stable"><span>Trang trí ngựa</span></button><button class="vb-alt" data-a="intro">${PLAY}<span>Xem intro</span></button></div></div><div class="vb-set">${settings}</div></section>
+<section class="vb-s vb-title" data-r="title"><div class="main"><h1>${LOGO}</h1><p class="tag">Mười hai con ngựa tự do, hai nghìn mét, ổ gà, hố sụt và một cơn giông sau lưng.</p><div class="vb-pre">${seg('map', 'Bản đồ', o.maps)}${seg('weather', 'Thời tiết', o.weathers)}${seg('wind', 'Gió', o.winds)}${seg('hour', 'Giờ', o.hours)}</div><div class="row">${go('Xem đua', 'js-go')}<button class="vb-alt" data-a="stable"><span>Trang trí ngựa</span></button><button class="vb-alt" data-a="intro">${PLAY}<span>Xem intro</span></button></div></div><div class="vb-set">${settings}</div></section>
 <section class="vb-s vb-stb" data-r="stb"><div class="vb-pick" data-r="pick"></div><div class="vb-name"><h2 class="vb-d" data-r="sn"></h2><p data-r="sd"></p></div>
   <div class="vb-wear"><div class="vb-tabs">${TABS.map(([k, n], q) => `<button data-a="tab" data-t="${k}"${q ? '' : ' class="a"'}>${n}</button>`).join('')}</div><div class="gs" data-r="wear">${TABS.map(([k, , rows], q) => `<div data-g2="${k}"${q ? ' hidden' : ''}>${rows.map((id) => { const c = o.catalog.find((x) => x[0] === id); return seg('w-' + id, c[1], c[2].map((x, i) => [i, x])); }).join('')}${EXTRA[k]?.(o) || ''}</div>`).join('')}</div><div class="row">${go('Vào đua', 'js-stb')}<button class="vb-alt" data-a="random"><span>Ngẫu nhiên</span></button><button class="vb-alt" data-a="plain"><span>Bộ gốc</span></button><button class="vb-alt" data-a="title"><span>Quay lại</span></button></div></div>
   <div class="vb-std"><div class="l1">${seg('st-view', 'Góc máy', o.angles)}${seg('st-pose', 'Dáng', o.poses)}</div><div class="l2">${seg('st-ratio', 'Khung', o.ratios)}<button class="vb-shot" data-a="photo">Chụp ảnh</button><button class="vb-shot" data-a="record">Quay video 12 giây</button></div></div>
@@ -84,7 +84,7 @@ export const store = { get(k, d) { try { return localStorage.getItem('vobao.' + 
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 /**
- * opts: {roster, weathers, winds, hours, views, catalog, swatches} — danh sách [giá trị, tên] cho các nút chọn.
+ * opts: {roster, maps, weathers, winds, hours, views, catalog, swatches} — danh sách [giá trị, tên] cho các nút chọn.
  * on: {start, restart, title, stable, intro, skipIntro, pause, resume, mute(b), quality(q), tick(kind), pick(key, value), follow(i), drag(dx, dy), zoom(k), random, plain, swatch(i)}
  */
 export function createUI(opts, on = {}) {

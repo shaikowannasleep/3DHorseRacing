@@ -10,7 +10,7 @@ export function createCameras(W) {
   const orbit = { yaw: 2.5, pitch: .16, r: 6.5 }; let view = 'auto', shot = '', age = 0, len = 6, fresh = true, last = [], anchor = 0, target = -1, shake = 0, moving = 0;
   const tall = () => C.aspect < 1;
   // người xem lăn chuột / kéo ở góc nào thì lùi, tiến, xoay quanh ngựa ngay trong góc đó; mỗi góc nhớ mức riêng
-  const ADJ = {}, now = { k: 1, yaw: 0, pitch: 0 }, FIXED = /post|jump|bridge|gate|finish|arrive|tower|grid/; let lastFov = 50, lastRoll = 0; const adj = () => (ADJ[view] ??= { k: 1, yaw: 0, pitch: 0 });
+  const ADJ = {}, now = { k: 1, yaw: 0, pitch: 0 }, FIXED = /post|hole|bridge|gate|finish|arrive|tower|grid/; let lastFov = 50, lastRoll = 0; const adj = () => (ADJ[view] ??= { k: 1, yaw: 0, pitch: 0 });
   const place = (fov, roll = 0) => { lastFov = fov; lastRoll = roll; C.position.fromArray(a); C.up.set(0, 1, 0); C.lookAt(b[0], b[1], b[2]); if (roll) C.rotateZ(roll); C.fov = fov; };
   const free = (P) => {                                               // phía trống hơn để đặt máy chạy ngang
     if (Math.abs(P.d) > 4.6) return P.d > 0 ? -1 : 1; let l = 0, r = 0; for (const h of W.sim.horses) if (h !== P && Math.abs(h.s - P.s) < 5) h.d > P.d ? r++ : l++; return r === l ? (P.d > 0 ? -1 : 1) : r < l ? 1 : -1; };
@@ -38,8 +38,8 @@ export function createCameras(W) {
     post(dt, P) {                                                     // máy đặt sát đường, đoàn ngựa lao qua
       if (fresh) { anchor = P.s + Math.max(26, P.speed * 2.1); S.side = P.d > 0 ? -1 : 1; } toWorld(anchor, S.side * 9.9, .85, a); toWorld(P.s + .5, P.d * .8, 1.3, b); const D = Math.hypot(P.s - anchor, 9.9 - S.side * P.d); place(clamp(2 * Math.atan((tall() ? 5.4 : 3.1) / D) * 57.3, 13, tall() ? 72 : 56)); pp.speed = .1; pp.focus = D; pp.aperture = .10;
     },
-    jump(dt, P) {                                                     // sát rào, ngựa bay qua đầu máy
-      const o = S.o; toWorld(o.s + 7, clamp(o.d - S.side * 2.6, -9.9, 9.9), .75, a); toWorld(Math.min(P.s, o.s + 3.6), P.d, 1.35 + P.h * .7, b); place(tall() ? 64 : 42); pp.speed = .12;
+    hole(dt, P) {                                                     // sát hố sụt: ngựa lao xuống rồi bật lên trước máy
+      const o = S.o, e = o.s + o.len * .5; toWorld(e + 4.6, clamp(o.d - S.side * (o.w * .5 + 1.2), -9.9, 9.9), .8, a); toWorld(clamp(P.s, o.s - 14, e + 1.5), P.d, 1.1 + P.h * .7, b); place(tall() ? 64 : 42); pp.speed = .12;
     },
     bridge(dt, P) { toWorld((BRIDGE.s0 + BRIDGE.s1) / 2 + 8, 40, 6.6, a); toWorld(P.s, 0, .4, b); place(tall() ? 44 : 25); pp.speed = .1; },
     gate(dt, P) { toWorld(S.g + 19 + age * .8, -6.4 * S.side, 1.5, a); toWorld(Math.min(P.s, S.g + 13), P.d * .5, 2.4, b); place(tall() ? 68 : 44); pp.speed = .1; },
@@ -64,11 +64,11 @@ export function createCameras(W) {
   function direct(P) {
     const sim = W.sim; if (P.state === 'stall') { if (shot !== 'grid') cut('grid', 99); return; }
     if (shot === 'grid' && P.s < 12) return; const busy = age < 2.6 && shot !== 'grid';
-    if (shot === 'jump' && age < 9 && P.s < S.o.s + 4.6) return; if (shot === 'gate' && P.s < S.g + 16 && age < 9) return; if (shot === 'bridge' && P.s < BRIDGE.s1 - 14 && P.s > BRIDGE.s0 - 20) return;
-    if (/grid|jump|gate|bridge/.test(shot)) len = 0;
+    if (shot === 'hole' && age < 9 && P.s < S.o.s + S.o.len * .5 + 3) return; if (shot === 'gate' && P.s < S.g + 16 && age < 9) return; if (shot === 'bridge' && P.s < BRIDGE.s1 - 14 && P.s > BRIDGE.s0 - 20) return;
+    if (/grid|hole|gate|bridge/.test(shot)) len = 0;
     if (P.s > 1955 && P.state === 'race') { if (shot !== 'head') cut('head', 99); return; }
     if (!busy) {
-      const o = sim.obstacles.find((q) => q.type === 'hurdle' && q.s - P.s > 22 && q.s - P.s < 38 && Math.abs(q.d - P.d) < q.hw + 1); if (o && shot !== 'jump') { S.o = o; S.side = o.d > 0 ? 1 : -1; cut('jump', 9); return; }
+      const o = sim.obstacles.find((q) => q.type === 'sinkhole' && q.s - P.s > 22 && q.s - P.s < 38 && Math.abs(q.d - P.d) < q.w * .5 + 1); if (o && shot !== 'hole') { S.o = o; S.side = o.d > 0 ? 1 : -1; cut('hole', 9); return; }
       if (P.s > BRIDGE.s0 - 14 && P.s < BRIDGE.s0 + 10 && shot !== 'bridge') { cut('bridge', 9); return; }
       const g = GATES.find((q) => q < 1900 && q - P.s > 24 && q - P.s < 36); if (g && shot !== 'gate') { S.g = g; S.side = P.d > 0 ? 1 : -1; cut('gate', 9); return; }
     }
@@ -82,7 +82,7 @@ export function createCameras(W) {
     drag(dx, dy) { if (view !== 'free') { const g = adj(); g.yaw -= dx * .006; g.pitch = clamp(g.pitch + dy * .004, -1, 1.2); return; } orbit.yaw -= dx * .006; orbit.pitch = clamp(orbit.pitch + dy * .004, -.12, 1.35); moving = 1.5; }, zoom(k) { if (view !== 'free') { const g = adj(); g.k = clamp(g.k * k, .4, 6); return; } orbit.r = clamp(orbit.r * k, 2.6, 40); },
     /** end: '' trong lúc đua, 'finish' | 'arrive' | 'tower' khi về đích. dt là thời gian thật. */
     update(dt, P, end) {
-      moving = Math.max(0, moving - dt); pp.aperture = 0; pp.shutter = shot === 'hoof' ? SH * .3 : SH; if (P.i !== target) { if (target >= 0 && view !== 'free') { fresh = true; W.post.cut(); if (view === 'auto' && !/jump|gate|bridge/.test(shot)) age = Math.min(age, len * .5); } target = P.i; }
+      moving = Math.max(0, moving - dt); pp.aperture = 0; pp.shutter = shot === 'hoof' ? SH * .3 : SH; if (P.i !== target) { if (target >= 0 && view !== 'free') { fresh = true; W.post.cut(); if (view === 'auto' && !/hole|gate|bridge/.test(shot)) age = Math.min(age, len * .5); } target = P.i; }
       if (Math.abs(S.s - P.s) > 40 && /side|drone|head/.test(shot)) fresh = true;                 // vừa tua cuộc đua
       if (end && view !== 'free') { if (shot !== end) cut(end, 99); } else if (view === 'auto') direct(P); else if (shot !== view) cut(view, 99);
       (SHOTS[shot] || SHOTS.chase)(dt, P); if (shot !== 'free') apply(P, dt); fresh = false; age += dt; if (shake > .02) { shake *= Math.exp(-6 * dt); const j = shake * .05, t = age * 60; C.position.y += j * Math.sin(t * 1.2); C.rotateZ(j * .25 * Math.sin(t)); }

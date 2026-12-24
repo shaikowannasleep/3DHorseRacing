@@ -2,16 +2,16 @@
 import bytes from '../public/race.wasm';
 import { frame } from './course.js';
 const STEP = 1 / 120, STATE = ['stall', 'race', 'out', 'done'];
-const EV = [['JUMP', 'horse'], ['LAND', 'horse'], ['CLEAN_JUMP', 'horse', 'obstacle'], ['STUMBLE', 'horse', 'obstacle'], ['SPLASH', 'horse', 'speed'], ['LEAD', 'horse', 'from'], ['GATE_SHUT', 'gate'], ['FINISH', 'horse', 'place', 'time'], ['SLIP', 'horse'], ['BUMP', 'horse', 'other', 'power'], ['SPLIT', 'gate', 'horse', 'time'], ['SPRINT', 'horse']];
+const EV = [['POT', 'horse', 'speed'], ['SINK', 'horse', 'speed'], ['PAVE', 'horse'], ['STUMBLE', 'horse', 'obstacle'], ['SPLASH', 'horse', 'speed'], ['LEAD', 'horse', 'from'], ['GATE_SHUT', 'gate'], ['FINISH', 'horse', 'place', 'time'], ['SLIP', 'horse'], ['BUMP', 'horse', 'other', 'power'], ['SPLIT', 'gate', 'horse', 'time'], ['SPRINT', 'horse']];
 /** Nết chạy theo horse.persona. */
-export const PERSONAS = ['Lì lợm', 'Thích dẫn đầu', 'Để dành cho cuối', 'Chuyên núp gió', 'Mê nhảy rào', 'Nhát nước', 'Săn làn gió', 'Chạy đều', 'Bốc đồng', 'Lão luyện', 'Bền và hợp bùn', 'Hung hăng'];
+export const PERSONAS = ['Lì lợm', 'Thích dẫn đầu', 'Để dành cho cuối', 'Chuyên núp gió', 'Bất chấp ổ gà', 'Nhát nước', 'Săn làn gió', 'Chạy đều', 'Bốc đồng', 'Lão luyện', 'Bền và hợp bùn', 'Hung hăng'];
 /** Pha sải lúc từng vó (sau trái, sau phải, trước trái, trước phải) chạm đất trong nước đại; đo từ clip gốc bằng tools/gait.mjs. */
 export const HOOF_PHASES = [.53, .68, .87, .03];
 
 export async function createSim(seed = 1) {
   const { instance } = await WebAssembly.instantiate(bytes, {}), X = instance.exports; X._initialize?.();
-  const F = (p, n) => new Float64Array(X.memory.buffer, p, n), cols = X.horse_cols(), H = F(X.horses_ptr(), 12 * cols), G = F(X.head_ptr(), 16), E = F(X.events_ptr(), 256 * 5), S = F(X.setup_ptr(), 160), NT = X.terrain_len(), T = F(X.terrain_ptr(), NT * 2);
-  { const a = {}, b = {}; for (let i = 0; i < NT; i++) { const s = -160 + i * 10; T[i] = -frame(s, a).pitch; frame(s - 5, a); T[NT + i] = -(frame(s + 5, b).yaw - a.yaw) / 10; } X.terrain(); }   // dốc và cua của đường thật
+  const F = (p, n) => new Float64Array(X.memory.buffer, p, n), cols = X.horse_cols(), H = F(X.horses_ptr(), 12 * cols), G = F(X.head_ptr(), 16), E = F(X.events_ptr(), 256 * 5), S = F(X.setup_ptr(), 528), NT = X.terrain_len(), T = F(X.terrain_ptr(), NT * 2);
+  const terrain = () => { const a = {}, b = {}; for (let i = 0; i < NT; i++) { const s = -160 + i * 10; T[i] = -frame(s, a).pitch; frame(s - 5, a); T[NT + i] = -(frame(s + 5, b).yaw - a.yaw) / 10; } X.terrain(); }; terrain();   // dốc và cua của đường thật
   let acc = 0;
   const horses = Array.from({ length: 12 }, (_, i) => ({ i, s: 0, d: 0, h: 0, speed: 0, vd: 0, stride: 0, strides: 0, gait: 0, state: 'stall', stamina: 1, effort: 0, draft: false, stumble: 0, rank: i + 1, place: 0, burst: false, gust: false, air: 0, finishTime: 0, persona: 0, mud: 0, slip: 0 }));
   const publish = () => {
@@ -28,15 +28,18 @@ export async function createSim(seed = 1) {
     if (n) X.clear_events(); if (sim.events.length > 1024) sim.events.splice(0, sim.events.length - 1024);
   };
   const sim = {
-    horses, player: horses[0], leader: horses[0], gusts: [], obstacles: [], events: [], seed, time: 0, stormS: 0, finished: 0, allDone: false, running: false, last: 0,
+    horses, player: horses[0], leader: horses[0], gusts: [], obstacles: [], pave: [], share: .35, events: [], seed, time: 0, stormS: 0, finished: 0, allDone: false, running: false, last: 0,
     /** Con đang được theo dõi: camera, âm thanh và giao diện bám theo. */
     follow(i) { sim.player = horses[i]; },
     reset(sd = sim.seed) {
-      sim.seed = sd; acc = 0; sim.running = false; sim.events.length = 0; const n = X.reset(sd >>> 0); sim.gusts.length = sim.obstacles.length = 0;
+      sim.seed = sd; acc = 0; sim.running = false; sim.events.length = 0; const n = X.reset(sd >>> 0, sim.share); sim.gusts.length = sim.obstacles.length = sim.pave.length = 0;
       for (let i = 0; i < 20; i++) sim.gusts.push({ s0: i * 100, s1: i * 100 + 100, d: S[i * 2], w: S[i * 2 + 1], hw: S[i * 2 + 1] });
-      for (let i = 0, o = 40; i < n; i++, o += 5) sim.obstacles.push({ i, type: S[o] ? 'puddle' : 'hurdle', s: S[o + 1], d: S[o + 2], w: S[o + 3], hw: S[o + 3] / 2, len: S[o + 4] });
+      for (let i = 0, o = 40; i < n; i++, o += 6) sim.obstacles.push({ i, type: ['pothole', 'puddle', 'sinkhole'][S[o]], s: S[o + 1], d: S[o + 2], w: S[o + 3], hw: S[o + 3] / 2, len: S[o + 4], depth: S[o + 5] });
+      for (let i = 0; i < 4; i++) sim.pave.push([S[520 + i * 2], S[521 + i * 2]]);
       publish(); return sim;
     },
+    /** Đọc lại dốc và cua khi đổi bản đồ. */
+    terrain,
     /** wet 0..1, wind m/s dọc đường (+ xuôi), cross m/s ngang (+ sang phải), storm: có bức tường bão đuổi hay không. */
     env({ wet = 0, wind = 4, cross = 0, storm = true }) { X.env(wet, wind, cross, storm ? 1 : 0); },
     go() { X.go(); sim.running = true; },
