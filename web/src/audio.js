@@ -1,5 +1,7 @@
 // Âm thanh VÓ BÃO: mọi mẫu tiếng được tổng hợp bằng JS (Bank), dùng chung cho lúc chơi (AudioContext) và nhạc phim intro (OfflineAudioContext).
-import { onBridge, GATES, GATE_PASS } from './course.js';
+import { onBridge } from './course.js';
+import { HOOF_PHASES } from './sim.js';
+import { strideLen } from './horse.js';
 const TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, semi = (n) => 2 ** (n / 12);
 const rngOf = (a) => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
@@ -159,7 +161,7 @@ class Rig {
  */
 export function createAudio() {
   let ctx = null, rig = null, comp, master, bank = null, building = null, muted = false, paused = false, state = 'title', beds = null, k = 0, next = 0, per = .86, anchor = 0, lv = .3, want = .3, fin = false, timer = 0, crowdT = 0, lastFlash = 0, now = 0, buf = null, slow = 0;
-  const SR = 44100, str = new Float64Array(12), PH = [0, .13, .30, .45];
+  const SR = 44100, str = new Float64Array(12), PH = HOOF_PHASES;
   const prepare = (cb) => building || (building = (async () => { let n = 0; const g = synth(SR); for (; ;) { const q = g.next(); if (q.done) break; bank = q.value; cb && cb(Math.min(1, ++n / 17)); await new Promise((r) => setTimeout(r, 0)); } if (ctx) wire(); return true; })());
   const wire = () => { if (rig || !ctx || !bank || !bank.crowd) return; rig = new Rig(ctx, bank, comp); bank = null; beds = { wind: rig.bed('wind', 0, 500), rain: rig.bed('rain', 0, 6000), pack: rig.bed('pack', 0, 1100), crowd: rig.bed('crowd', 0, 2600), fire: rig.bed('fire', 0, 5000) }; next = ctx.currentTime + .15; timer = setInterval(sched, 45); };
   const unlock = () => {
@@ -184,40 +186,39 @@ export function createAudio() {
   const crowd = (g, d) => { crowdT = Math.max(crowdT, g); if (rig) rig.play('crowd', ctx.currentTime, { g: .5 * g, dur: d, atk: .5, rel: d * .6, wet: .3, rate: 1.06 }); };
   const thunder = (dist = 1200, g = 1) => { if (rig) rig.thunder(ctx.currentTime + Math.min(3.2, dist / 343), dist, g); };
   const update = (sim, st, dt = .016) => {
-    if (!rig || ctx.state !== 'running') return; now = ctx.currentTime; const hs = sim && sim.horses, P = hs && hs[0], race = state === 'race' || state === 'final';
+    if (!rig || ctx.state !== 'running') return; now = ctx.currentTime; const hs = sim && sim.horses, P = sim && sim.player, race = state === 'race' || state === 'final';
     if (st && st.flash !== undefined) { if (st.flash > .55 && lastFlash <= .55) thunder(st.flashDist || 500 + rig.r() * 1500, .8); lastFlash = st.flash; }
-    if (P && race && sim.beat && sim.beat.active !== false) { per = clamp(sim.beat.period || .75, .45, 1.1); anchor = now + (1 - sim.beat.phase) * per; }
-    const v = P ? P.speed || 0 : 0, gap = P ? P.s - (sim.stormS ?? -200) : 300, near = clamp(1 - gap / 110, 0, 1), storm = Math.max(near, (st && st.storm) || 0);
+    if (P && race && P.speed > 6) { const f = P.speed / strideLen(P.speed), u = P.strides / 2; per = clamp(2 / f, .6, 1.1); anchor = now + (1 - (u - Math.floor(u))) * per; }   // nhạc bám theo nhịp phi của con đang theo dõi
+    const v = P ? P.speed || 0 : 0, gap = P && st && st.stormS !== undefined ? P.s - st.stormS : 300, near = clamp(1 - gap / 110, 0, 1), storm = Math.max(near, (st && st.storm) || 0);
     // tiếng vó: bám đúng pha sải của từng ngựa, người chơi rõ nhất
     if (hs) for (let i = 0; i < hs.length && i < 12; i++) {
-      const h = hs[i], a = str[i]; let b = h.stride; if (b === undefined) b = a + (h.speed || 0) / Math.min(7.2, 1.6 + .36 * (h.speed || 0)) * dt; str[i] = b; if (b < a || b - a > .9 || !(h.speed > .6) || h.h > .05) continue;
-      const ds = h.s - P.s, dd = h.d - P.d, dist = Math.hypot(ds, dd * 1.2); if (i && dist > 13) continue;
-      for (let f = 0; f < 4; f++) if (Math.floor(b - PH[f]) > Math.floor(a - PH[f])) { const at = i ? 1 / (1 + dist * .42) : 1; if (i && at < .2) break; rig.hoof(now, (.42 + .4 * clamp(h.speed / 18, 0, 1)) * (f === 0 ? 1 : f === 3 ? .92 : .74) * at * (i ? .5 : 1), i ? clamp(dd / 7, -.8, .8) : (f & 1 ? .1 : -.1), (st && st.wet) || storm * .5, onBridge(h.s)); if (!i && f === 1 && v > 8) rig.play('breath', now, { g: .05 + .05 * (1 - (P.ember ?? 1)) + (P.burst ? .05 : 0), rate: .95 + rig.r() * .12 }); }
+      const h = hs[i], a = str[i], b = h.strides, me = h === P; str[i] = b; if (b < a || b - a > .9 || !(h.speed > .6) || h.h > .05) continue;
+      const ds = h.s - P.s, dd = h.d - P.d, dist = Math.hypot(ds, dd * 1.2); if (!me && dist > 13) continue;
+      for (let f = 0; f < 4; f++) if (Math.floor(b - PH[f]) > Math.floor(a - PH[f])) { const at = me ? 1 : 1 / (1 + dist * .42); if (!me && at < .2) break; rig.hoof(now, (.42 + .4 * clamp(h.speed / 18, 0, 1)) * (f === 0 ? 1 : f === 3 ? .92 : .74) * at * (me ? 1 : .5), me ? (f & 1 ? .1 : -.1) : clamp(dd / 7, -.8, .8), (st && st.wet) || 0, onBridge(h.s)); if (me && f === 1 && v > 8) rig.play('breath', now, { g: .05 + .05 * (1 - P.stamina) + (P.burst ? .05 : 0), rate: .95 + rig.r() * .12 }); }
     }
-    slow -= dt; if (slow > 0) return; slow = .1; let pk = 0; if (hs) for (let i = 1; i < hs.length; i++) if (hs[i].state === 'race') pk += (hs[i].speed || 0) / 18 / (1 + Math.abs(hs[i].s - P.s) * .09);
+    slow -= dt; if (slow > 0) return; slow = .1; let pk = 0; if (hs) for (let i = 0; i < hs.length; i++) if (hs[i] !== P && hs[i].state === 'race') pk += (hs[i].speed || 0) / 18 / (1 + Math.abs(hs[i].s - P.s) * .09);
     const u = clamp(v / 19, 0, 1.1); set(beds.wind.a, .03 + .1 * u * u + .11 * storm + (P && P.gust ? .07 : 0)); set(beds.wind.f, 260 + 900 * u + 700 * storm + (P && P.gust ? 700 : 0), .3); set(beds.rain.a, .16 * storm * storm + .1 * ((st && st.wet) || 0), .5);
     set(beds.pack.a, Math.min(.13, pk * .026), .25); const ar = P ? clamp((P.s - 1450) / 420, 0, 1) : 0; crowdT *= .97; set(beds.crowd.a, .22 * ar * ar + .14 * crowdT, .4); set(beds.fire.a, state === 'title' ? .06 : ar > .8 ? .05 : .012);
-    if (P && race) { const g = clamp(sim.gate | 0, 0, 3); let rank = 1; for (let i = 1; i < hs.length; i++) if (hs[i].state !== 'out' && hs[i].s > P.s) rank++; const close = clamp(1 - (GATES[g] - P.s) / 260, 0, 1), drop = g < 3 && rank > GATE_PASS[g]; want = clamp(.28 + .1 * g + .3 * close + (drop ? .2 : 0) + .25 * near + (P.burst ? .08 : 0) + (fin ? .3 : 0), 0, 1); if (sim.running === false) want = .3; if (g === 3 && state === 'race') { state = 'final'; fin = true; } }
+    if (P && race) { const q = sim.leader.s; want = clamp(.26 + .42 * clamp(q / 2000, 0, 1) + .2 * near + (P.burst ? .1 : 0) + (fin ? .3 : 0), 0, 1); if (sim.running === false) want = .3; if (q > 1500 && state === 'race') { state = 'final'; fin = true; } }
   };
   const SC = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22];
-  let burstOn = false, streak = 0;
+  let focus = 0;
   const event = (ev) => {
-    if (!rig || ctx.state !== 'running') return; const t = ctx.currentTime, y = ev.type, mine = ev.horse == null || (ev.horse.i ?? ev.horse) === 0, p = rig;
-    if (y === 'BEAT_PERFECT') { streak++; p.play('dan', t, { g: .13, rate: semi(SC[Math.min(9, streak - 1)]), dur: .7, rel: .4, wet: .3 }); p.play('rim', t, { g: .12 }); } else if (y === 'BEAT_GOOD') { streak = Math.max(1, streak); p.play('rim', t, { g: .14, rate: .9 }); } else if (y === 'BEAT_MISS') { streak = 0; p.play('taiko2', t, { g: .16, rate: .7, lp: 420 }); }
-    else if (y === 'JUMP' && mine) { p.play('whoosh', t, { g: .16, rate: 1.7 }); p.play('snort', t, { g: .1, rate: 1.15 }); } else if (y === 'LAND' && mine) for (let i = 0; i < 4; i++) p.hoof(t + [0, .035, .12, .16][i], .75 - i * .1, 0, .2);
+    if (!rig || ctx.state !== 'running') return; const t = ctx.currentTime, y = ev.type, mine = ev.horse == null || ev.horse === focus, p = rig;
+    if (y === 'JUMP' && mine) { p.play('whoosh', t, { g: .16, rate: 1.7 }); p.play('snort', t, { g: .1, rate: 1.15 }); } else if (y === 'LAND' && mine) for (let i = 0; i < 4; i++) p.hoof(t + [0, .035, .12, .16][i], .75 - i * .1, 0, .2);
     else if (y === 'CLEAN_JUMP' && mine) { p.play('dan', t, { g: .16, rate: semi(12), dur: 1.1, rel: .6, wet: .5 }); p.play('dan', t + .09, { g: .16, rate: semi(19), dur: 1.3, rel: .7, wet: .5 }); }
     else if (y === 'STUMBLE' && mine) { p.play('wood0', t, { g: .7 }); p.play('snort', t + .05, { g: .34 }); p.play('taiko2', t, { g: .4, lp: 600 }); } else if (y === 'SPLASH' && mine) { p.play('splash', t, { g: .5, rate: .7 }); p.play('splash', t + .07, { g: .35, rate: .9, pan: .3 }); }
-    else if (y === 'GUST_IN') p.play('whoosh', t, { g: .3, rate: .8, wet: .2 }); else if (y === 'DRAFT_IN') p.play('whoosh', t, { g: .1, rate: .6, lp: 700 }); else if (y === 'OVERTAKE' && ev.to < ev.from) p.play('whoosh', t, { g: .13, rate: 1.3, pan: .4 });
-    else if (y === 'GATE_SHUT') { p.play('bell', t, { g: .42, wet: .5, rate: .84 }); p.play('boom', t, { g: .7 }); p.thunder(t + .05, 200, .9); } else if (y === 'PLAYER_OUT') p.thunder(t + .5, 900, .9);
+    else if (y === 'BUMP' && (mine || ev.other === focus)) { p.play('taiko2', t, { g: clamp(.15 + ev.power * .12, .15, .5), rate: .8, lp: 700 }); p.play('snort', t + .04, { g: .2 }); } else if (y === 'SLIP' && mine) p.play('splash', t, { g: .3, rate: .6 }); else if (y === 'SPRINT' && mine) p.play('whoosh', t, { g: .2, rate: 1.1 }); else if (y === 'LEAD' && mine) p.play('whoosh', t, { g: .13, rate: 1.3, pan: .4 });
+    else if (y === 'GATE_SHUT') { p.play('bell', t, { g: .42, wet: .5, rate: .84 }); p.play('boom', t, { g: .7 }); p.thunder(t + .05, 200, .9); }
     else if (y === 'FINISH') { if (ev.place === 1) { p.play('bell', t, { g: .4, wet: .5 }); p.play('flame', t, { g: .6 }); } crowd(mine ? 1 : .5, 5); } else if (y === 'START' || y === 'GO') { p.play('bell', t, { g: .4, rate: 1.33, wet: .3 }); p.hit(t, .5); crowd(.6, 4); }
-    else if (y === 'COUNT') { p.play('taiko', t, { g: .6, wet: .4 }); p.play('snort', t + .2, { g: .14 }); } else if (y === 'BURST') p.play('flame', t, { g: .5, wet: .1 }); else if (y === 'LIGHTNING') thunder(ev.dist, ev.gain ?? 1);
+    else if (y === 'COUNT') { p.play('taiko', t, { g: .6, wet: .4 }); p.play('snort', t + .2, { g: .14 }); } else if (y === 'LIGHTNING') thunder(ev.dist, ev.gain ?? 1);
   };
   const tick = (kind) => { unlock(); if (rig && ctx.state === 'running') rig.play('rim', ctx.currentTime, kind === 'press' ? { g: .3, rate: .8 } : { g: .07, rate: 1.4 }); };
   const api = {
     prepare, unlock, tick, thunder, event, music, get context() { return ctx; }, get ready() { return !!rig; }, get state() { return state; },
     mute(b) { muted = !!b; if (master) master.gain.setTargetAtTime(b ? 0 : .56, ctx.currentTime, .04); },
     pause(b) { paused = !!b; if (ctx) { if (b) ctx.suspend(); else { ctx.resume(); next = ctx.currentTime + .1; } } },
-    update(sim, st, dt) { update(sim, st, dt); const P = sim && sim.horses && sim.horses[0], b = !!(P && P.burst); if (b && !burstOn) event({ type: 'BURST' }); burstOn = b; },
+    update(sim, st, dt) { focus = sim.player.i; update(sim, st, dt); },
     hoof(g = .5, pan = 0, wet = 0) { if (rig && ctx.state === 'running') rig.hoof(ctx.currentTime, g, pan, wet); },
     /** phát nhạc phim đã dựng sẵn (AudioBuffer); trả về hàm dừng */
     playBuffer(b, at = 0) { if (!ctx) return () => { }; if (buf) buf(); const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g); g.connect(master); s.start(0, at); const stop = () => { g.gain.setTargetAtTime(0, ctx.currentTime, .12); s.stop(ctx.currentTime + .7); buf = null; }; buf = stop; return stop; },
@@ -255,7 +256,7 @@ export async function renderIntroScore(durationSec, cues = [], sampleRate = 4800
       case 'riser': { const d = c.dur ?? clamp(nx - t, .6, 5); R.riser(t, d, .75 * g); break; }
       case 'thunder': R.thunder(t, c.dist ?? 300, g); break;
       case 'gallopStart': {
-        const stop = C.find((q, j) => j > i && q.type === 'gallopStop')?.t ?? D, sp = c.speed ?? 17, on = t >= drop - .05, sd = c.stride ?? (on ? pd / 2 : Math.min(7.2, 1.6 + .36 * sp) / Math.max(sp, 3)), t0 = on ? drop + Math.ceil((t - drop) / sd - .02) * sd : t, n = c.n ?? 4, ph = [0, .13, .30, .45];
+        const stop = C.find((q, j) => j > i && q.type === 'gallopStop')?.t ?? D, sp = c.speed ?? 17, on = t >= drop - .05, sd = c.stride ?? (on ? pd / 2 : strideLen(sp) / Math.max(sp, 3)), t0 = on ? drop + Math.ceil((t - drop) / sd - .02) * sd : t, n = c.n ?? 4, ph = HOOF_PHASES;
         for (let h = 0; h < n; h++) { const dt = h ? sd * (.9 + R.r() * .2) : sd, off = h ? R.r() * sd : t0 - t, G = h ? .14 + R.r() * .1 : .72, pn = h ? (h & 1 ? 1 : -1) * (.25 + R.r() * .55) : 0; for (let q = t + off; q < stop; q += dt) for (let f = 0; f < 4; f++) { const w = q + ph[f] * dt; if (w < stop) R.hoof(w, g * G * (f === 0 ? 1 : f === 3 ? .92 : .74), pn + (h ? 0 : f & 1 ? .1 : -.1), c.wet ?? .2, !!c.wood); } }
         for (let q = t0; q < stop; q += sd * 2) R.play('breath', q + .13 * sd, { g: .07 * g, rate: 1 }); pack.a.setTargetAtTime(.07 * g * Math.min(1, n / 4), t, .15); pack.a.setTargetAtTime(0, stop, .08); break; }
       case 'gallopStop': break;

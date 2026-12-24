@@ -1,73 +1,91 @@
-// VÓ BÃO — vòng lặp trò chơi
-import { createWorld, ROSTER } from './world.js';
-import { createUI } from './ui.js';
+// VÓ BÃO — ngựa tự đua, người chơi là khán giả: chọn con để theo, góc máy, thời tiết, tốc độ và đồ trang trí.
+import { createWorld, ROSTER, WEATHERS, WINDS, HOURS } from './world.js';
+import { createUI, store, RATES } from './ui.js';
+import { createCameras, VIEWS } from './cameras.js';
 import { createAudio, renderIntroScore } from './audio.js';
 import { createDirector, CUES, DURATION } from './director.js';
-import { frame, toWorld, GATES } from './course.js';
+import { CATALOG, wearDefault } from './decor.js';
+import { COATS, SILKS } from './horse.js';
+import { PERSONAS } from './sim.js';
+import { frame, toWorld } from './course.js';
 
 const Q = new URLSearchParams(location.search), MANUAL = Q.has('manual'), FILM = Q.has('film');
-const audio = createAudio(), $ = (id) => document.getElementById(id);
-const mobile = matchMedia('(pointer:coarse)').matches, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-let W, mode = 'load', seed = 3 + (Date.now() % 9973), count = 0, over = 0, auto = true, scale = 1, stopScore = null, introT = 0, lastCount = -1, director, slow = 1, bestCombo = 0;
+const audio = createAudio(), $ = (id) => document.getElementById(id), mobile = matchMedia('(pointer:coarse)').matches, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+const hex = (h) => '#' + h.toString(16).padStart(6, '0'), pairs = (o) => Object.entries(o).map(([k, v]) => [k, v.name ?? v[0]]), parse = (k, d) => { try { return JSON.parse(store.get(k, '')) ?? d; } catch { return d; } };
+let W, cams, mode = 'load', seed = 3 + (Date.now() % 9973), count = 0, auto = true, scale = 1, stopScore = null, introT = 0, lastCount = -1, director, slow = 1, rate = 1, rateWas = 1, fin = '', finT = 0, titleCut = 0, titleShot = -1, titleTo = 8;
+let fav = clamp(+store.get('fav', 0) || 0, 0, 11), wins = parse('wins', []), looks = parse('looks', {}); const env = { weather: 'storm', wind: 'tail', hour: 'dusk', ...parse('env', {}) };
 
-const ui = createUI({
-  start: () => { audio.unlock(); race(); }, restart: () => race(), title: () => title(), intro: () => playIntro(), skipIntro: () => endIntro(),
+const ui = createUI({ roster: ROSTER, weathers: pairs(WEATHERS), winds: pairs(WINDS), hours: pairs(HOURS), views: VIEWS, catalog: CATALOG, swatches: SILKS.map((s) => [hex(s.a), hex(s.b)]) }, {
+  start: () => { audio.unlock(); race(); }, restart: () => race(), title: () => title(), stable: () => stable(), intro: () => playIntro(), skipIntro: () => endIntro(),
   pause: () => { if (mode === 'race') { mode = 'pause'; audio.pause(true); } }, resume: () => { if (mode === 'pause') { mode = 'race'; audio.pause(false); last = performance.now(); } },
-  mute: (b) => audio.mute(b), quality: (q) => setQuality(q), tick: (k) => audio.tick(k),
+  mute: (b) => audio.mute(b), quality: (q) => setQuality(q), tick: (k) => audio.tick(k), pick, follow, drag: (x, y) => { if (mode === 'stable') { show.yaw -= x * .008; show.pitch = clamp(show.pitch + y * .004, -.1, .9); show.idle = 4; } else { if (cams.view !== 'free') pick('view', 'free'); cams.drag(x, y); } },
+  zoom: (k) => { if (mode === 'stable') show.r = clamp(show.r * k, 2.4, 9); else { if (cams.view !== 'free') pick('view', 'free'); cams.zoom(k); } },
+  random: () => dress({ ...Object.fromEntries(CATALOG.map(([k, , l]) => [k, Math.random() * l.length | 0])), sw: Math.random() * SILKS.length | 0 }), plain: () => { delete looks[fav]; dress(); }, swatch: (i) => dress({ sw: i }),
 });
+
+// ---------- lựa chọn của người xem
+function pick(k, v) {
+  if (k in env) { env[k] = v; store.set('env', JSON.stringify(env)); ui.mark(k, v); W.setEnv({ [k]: v }); }
+  else if (k === 'view') { cams.set(v); ui.mark('view', v); }
+  else if (k === 'rate') { const L = RATES.map((r) => +r[0]); setRate(v === 'toggle' ? (rate ? 0 : rateWas || 1) : v === 'up' || v === 'down' ? L[clamp(L.indexOf(rate) + (v === 'up' ? 1 : -1), 0, L.length - 1)] : +v); }
+  else if (k.startsWith('w-')) dress({ [k.slice(2)]: +v });
+}
+function setRate(r) { if (rate) rateWas = rate; rate = r; ui.mark('rate', r); }
+function follow(i) { fav = i; store.set('fav', i); W.sim.follow(i); ui.follow(i, PERSONAS[W.sim.horses[i].persona]); if (mode === 'stable') dress(null); }
+
+// ---------- trang trí: mỗi con nhớ bộ đồ riêng
+const wearOf = (i) => { const o = looks[i] || {}, s = SILKS[o.sw ?? i]; return { ...wearDefault(i, SILKS[i]), ...o, a: s.a, b: s.b, c: s.c }; };
+function dress(o) { if (o) { looks[fav] = { ...looks[fav], ...o }; } if (o !== null) store.set('looks', JSON.stringify(looks)); const w = wearOf(fav); if (o !== null) W.horses.wear(fav, w); ui.stable(fav, w, wins[fav] ? `Đã thắng ${wins[fav]} cuộc` : COATS[fav].desc || 'Chưa thắng cuộc nào', looks[fav]?.sw ?? fav); }
+const show = { yaw: 1.1, pitch: .12, r: 4.6, idle: 0, i: -1 };
+function stable() {
+  mode = 'stable'; stopScore?.(); stopScore = null; audio.pause(false); audio.music('title'); W.setup(seed); W.setEnv(env, true); W.pose(0, false); Object.assign(W.post.params, { letterbox: 0, fade: 0, speed: 0 }); W.sim.follow(fav); dress(null); show.i = -1; W.post.cut(); last = performance.now();
+}
+function stableTick(dt) {                                             // con được chọn đứng trước hàng chuồng xuất phát
+  const w = [], f = frame(20), i = fav, tall = innerHeight > innerWidth, C = W.camera; if (show.i !== i) { W.pose(0, false); show.i = i; } toWorld(20, 0, 0, w); W.horses.setPose(i, { x: w[0], y: w[1], z: w[2], yaw: f.yaw, pitch: f.pitch, speed: 0, vd: 0, h: 0, state: 'stall', stumble: 0, burst: 0, mud: 0, look: .25 * Math.sin(W.time * .4) });
+  show.idle -= dt; if (show.idle < 0) show.yaw += dt * .12; const r = show.r * (tall ? 1.6 : 1), c = Math.cos(show.pitch), x = w[0] + Math.sin(show.yaw) * c * r, z = w[2] + Math.cos(show.yaw) * c * r; C.position.set(x, Math.max(w[1] + .25, w[1] + 1.25 + Math.sin(show.pitch) * r), z); C.up.set(0, 1, 0); C.fov = tall ? 54 : 44; C.lookAt(w[0], w[1] + 1.22, w[2]);
+  if (tall) C.rotateX(-.17); else C.rotateY(-.10); Object.assign(W.post.params, { focus: r, aperture: .12, speed: 0 }); W.update(dt, 20); W.render(dt);
+}
+
+// ---------- chất lượng hình
 const autoQ = () => (mobile ? ((navigator.hardwareConcurrency || 4) >= 6 ? 1 : 0) : (navigator.hardwareConcurrency || 4) >= 8 ? 2 : 1);
 function setQuality(q) { auto = q === 'auto'; scale = 1; W?.setQuality(auto ? autoQ() : q); resize(); }
-function resize() { if (!W || FILM) return; const cap = [1, 1.5, 2, 2][W.ctx.quality], w = innerWidth, h = innerHeight; W.resize(w, h, Math.min(devicePixelRatio || 1, cap) * scale); }
+function resize() { if (!W || FILM) return; const cap = [1, 1.5, 2, 2][W.ctx.quality]; W.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, cap) * scale); }
 
-// ---------- camera
-const cam = { d: 0, s: -8, h: 2.6, fov: 52, shake: 0, look: 0, roll: 0, side: 0 }, a = [], b = [], f = {};
-function chase(dt, P) {
-  const tall = innerHeight > innerWidth, u = clamp(P.speed / 18, 0, 1.15), back = (tall ? 7.6 : 5.9) + (P.burst ? -.5 : 0) + (1 - u) * .8, C = W.camera;
-  cam.d = damp(cam.d, P.d * .93, 6, dt); cam.s = P.s - back; cam.h = damp(cam.h, (tall ? 3.3 : 2.65) + P.h * .45, 7, dt);
-  cam.fov = damp(cam.fov, (tall ? 66 : 50) + 9 * u + (P.burst ? 7 : 0), 3, dt); cam.shake *= Math.exp(-6 * dt); cam.look = damp(cam.look, P.d + P.vd * .55, 5, dt); cam.roll = damp(cam.roll, -P.vd * .008, 5, dt);
-  const t = W.time, bob = .028 * u * Math.sin(P.strides * Math.PI * 2), j = cam.shake;
-  toWorld(cam.s, cam.d + .55, cam.h + bob + j * .16 * Math.sin(t * 71), a); toWorld(P.s + 13, cam.look, 1.5 + j * .12 * Math.sin(t * 53), b);
-  C.position.fromArray(a); C.up.set(0, 1, 0); C.lookAt(b[0], b[1], b[2]); C.rotateZ(cam.roll); C.fov = cam.fov;
-  const pp = W.post.params; pp.speed = damp(pp.speed, P.burst ? .85 : .42 * u, 4, dt); pp.letterbox = damp(pp.letterbox, 0, 6, dt);
-}
-function finishCam(dt, P) {                                           // về đích: quay chậm, máy đặt cạnh vạch
-  const C = W.camera; toWorld(2006, clamp(P.d, -8, 8) + (P.d > 0 ? -5.2 : 5.2), 1.25, a); toWorld(P.s + .4, P.d, 1.55, b); C.position.fromArray(a); C.up.set(0, 1, 0); C.lookAt(b[0], b[1], b[2]); C.fov = damp(C.fov, innerHeight > innerWidth ? 62 : 38, 3, dt); W.post.params.speed = .15; W.post.params.letterbox = damp(W.post.params.letterbox, .8, 5, dt);
-}
-function towerCam(dt, k) { const C = W.camera; toWorld(2018 - k * 1.2, 7 - k * .6, 2.2 + k * .5, a); C.position.fromArray(a); toWorld(2066, 0, 13 + 6 * Math.min(1, k / 3), b); C.up.set(0, 1, 0); C.lookAt(b[0], b[1], b[2]); C.fov = innerHeight > innerWidth ? 74 : 52; W.post.params.speed = 0; }
-function outCam(dt, P, k) { const C = W.camera; const g = GATES.find((v) => v > P.s && v < P.s + 9.5); toWorld(g ? P.s - 6.5 : P.s + 7.5, clamp(P.d * .8 + (P.d > 0 ? -2.4 : 2.4) * (1 + k * .1), -9, 9), 1.7, a); C.position.fromArray(a); toWorld(P.s - 2, P.d, 2.2, b); C.up.set(0, 1, 0); C.lookAt(b[0], b[1], b[2]); C.fov = innerHeight > innerWidth ? 62 : 44; W.post.params.speed = 0; W.post.params.letterbox = damp(W.post.params.letterbox, .8, 5, dt); }
-
-// ---------- trạng thái
+// ---------- màn hình chính: một cuộc đua đang chạy làm nền
 function title() {
-  mode = 'title'; ui.hideAll(); W.seek(3, 24); audio.music('title'); titleCut = 9; ui.title(); Object.assign(W.post.params, { letterbox: 0, fade: 0, aperture: 0 });
+  mode = 'title'; stopScore?.(); stopScore = null; audio.pause(false); ui.hideAll(); W.seek(seed, 24); W.setEnv(env, true); W.sim.follow(fav); audio.music('title'); titleCut = 9; ui.title(); Object.assign(W.post.params, { letterbox: 0, fade: 0, aperture: 0 }); last = performance.now();
 }
-let titleCut = 0, shot = 0;
-function titleTick(dt) {                                              // nền tiêu đề: đoàn ngựa chạy thật, đổi góc mỗi 8 giây
-  const sim = W.sim; sim.step(dt, null); for (const e of sim.drain()) W.event(e); if (sim.time > 88 || sim.allDone) { W.seek(3, 12); W.post.cut(); }
-  titleCut += dt; if (titleCut > 8) { titleCut = 0; shot = (shot + 1) % 3; W.post.cut(); }
-  const P = sim.player, C = W.camera, k = titleCut, tall = innerHeight > innerWidth;
-  if (shot === 0) { toWorld(P.s + 9 - k * .3, P.d + 4.6, 1.15, a); toWorld(P.s - 1, P.d + .6, 1.9, b); C.fov = tall ? 58 : 38; }
-  else if (shot === 1) { toWorld(P.s - 8 + k * .5, P.d - 3.4, 1.0, a); toWorld(P.s + 6, P.d, 2.3, b); C.fov = tall ? 66 : 46; }
-  else { toWorld(P.s - 14, 5, 6.5, a); toWorld(P.s + 16, 0, 1.6, b); C.fov = tall ? 62 : 44; }
-  W.pose(dt); C.position.fromArray(a); C.up.set(0, 1, 0); C.lookAt(b[0], b[1], b[2]); W.post.params.speed = .25;
+function titleTick(dt) {
+  const sim = W.sim; sim.step(dt); for (const e of sim.drain()) W.event(e); if (sim.time > 88) { W.seek(seed, 12); W.setEnv(env); W.post.cut(); }
+  titleCut += dt; if (titleCut > titleTo) { const L = ['head', 'side', 'drone', 'hoof']; titleShot = (titleShot + 1) % L.length; titleCut = 0; cams.set(L[titleShot]); titleTo = titleShot === 3 ? 5 : 8; }
+  W.pose(dt); cams.update(dt, sim.player, ''); const C = W.camera; if (innerWidth > innerHeight) C.rotateY(.13);
 }
+// ---------- cuộc đua
 function race() {
-  stopScore?.(); stopScore = null; mode = 'race'; over = 0; slow = 1; bestCombo = 0; count = 2.7; lastCount = -1; W.setup(++seed); W.sim.autopilot(false); W.snap(); W.pose(0, false); ui.consume(); ui.startRace(ROSTER); audio.music('race');
-  Object.assign(cam, { d: W.sim.player.d, look: W.sim.player.d, shake: 0, fov: 46, h: 2.6 }); Object.assign(W.post.params, { letterbox: 0, fade: 0, speed: 0, aperture: 0 }); W.post.cut(); audio.pause(false); last = performance.now();
+  stopScore?.(); stopScore = null; mode = 'race'; slow = 1; fin = ''; finT = 0; count = 3.6; lastCount = -1; W.setup(++seed); W.setEnv(env, true); W.snap(); W.pose(0, false); W.sim.follow(fav); ui.follow(fav, PERSONAS[W.sim.horses[fav].persona]); setRate(1); ui.mark('view', cams.view); ui.race(); audio.pause(false); audio.music('race'); cams.set(cams.view === 'free' ? 'free' : 'auto'); ui.mark('view', cams.view); Object.assign(W.post.params, { fade: 0, speed: 0, aperture: 0 }); last = performance.now();
 }
+const name = (i) => ROSTER[i].name, F = {};
 function raceTick(dt) {
-  const sim = W.sim, P = sim.player;
-  if (count > 0) { count -= dt; const n = Math.max(0, Math.ceil(count / .9)); if (n !== lastCount) { lastCount = n; ui.countdown(n); audio.event({ type: n ? 'COUNT' : 'GO' }); if (!n) W.go(); } }
-  const done = P.state === 'done' || P.state === 'out', near = P.state === 'race' && P.s > 1968; slow = damp(slow, near || (P.state === 'done' && over < 1.4) ? .32 : 1, near ? 9 : 3, dt);
-  const sdt = dt * slow; sim.step(sdt, done ? null : ui.input); ui.consume();
-  for (const e of sim.drain()) { W.event(e); ui.event(e); audio.event(e); if (e.type === 'STUMBLE' && e.horse === 0) cam.shake = 1.6; if (e.type === 'LAND' && e.horse === 0) cam.shake = .7; if (e.type === 'GATE_SHUT') { cam.shake = 1.3; audio.event({ type: 'LIGHTNING', dist: 30 + Math.abs(P.s - GATES[e.gate]) }); } }
-  bestCombo = Math.max(bestCombo, P.combo); ui.update(sim, dt); W.pose(sdt); audio.update(sim, W.st, sdt);
-  if (!done) (near ? finishCam : chase)(dt, P);
-  else {
-    const was = over; over += dt; const wait = P.state === 'done' ? 5.6 : 4.2;
-    if (P.state === 'out') { if (was === 0) W.post.cut(); outCam(dt, P, over); } else if (over < 1.5) finishCam(dt, P); else { if (was < 1.5) { W.post.cut(); audio.music(P.place === 1 ? 'win' : 'lose'); } towerCam(dt, over - 1.5); }
-    if (was < wait && over >= wait) { if (P.state === 'out') audio.music('lose'); ui.results({ place: P.state === 'done' ? P.place : 0, gate: P.state === 'out' ? Math.min(3, sim.gate + 1) : 0, time: P.finishTime || sim.time, ember: P.ember, bestCombo }); }
+  const sim = W.sim, L = sim.leader;
+  if (count > 0 && rate) { count -= dt; const n = Math.max(0, Math.ceil(count / .9)); if (n !== lastCount && n < 4) { lastCount = n; ui.countdown(n); audio.event({ type: n ? 'COUNT' : 'GO' }); if (!n) W.go(); } }
+  // quay chậm khi con đầu chạm vạch, giống bản Unity gốc
+  const near = !sim.finished && L.s > 1984 && L.state === 'race'; if (near && !fin) fin = 'finish'; if (fin) finT += dt; const hold = near || (sim.finished > 0 && finT < 5.5); slow = damp(slow, hold && rate <= 1 && cams.view !== 'free' ? .2 : 1, near ? 9 : 3, dt);
+  if (fin === 'finish' && !hold) { fin = 'arrive'; } if (fin === 'arrive' && sim.allDone) { fin = 'tower'; finT = 0; audio.music('win'); }
+  const sdt = dt * rate * slow; if (sdt) sim.step(sdt);
+  for (const e of sim.drain()) {
+    W.event(e); audio.event(e); if (e.type === 'STUMBLE' && e.horse === fav) cams.shake(1); if (e.type === 'LAND' && e.horse === fav) cams.shake(.5); if (e.type === 'BUMP' && (e.horse === fav || e.other === fav)) cams.shake(.7);
+    if (e.type === 'GATE_SHUT' && WEATHERS[env.weather].wall) audio.event({ type: 'LIGHTNING', dist: 60 + Math.abs(sim.player.s - (e.gate + 1) * 500) });
+    if (e.type === 'SPLIT') ui.caption(name(e.horse) + ' dẫn đầu', `mốc ${(e.gate + 1) * 500} m`, { ms: 2400 }); if (e.type === 'FINISH' && e.place === 1) ui.caption(name(e.horse) + ' về nhất', '', { ms: 3000 });
   }
+  const P = fin === 'finish' ? (sim.finished ? sim.horses.find((h) => h.place === 1) : L) : sim.player, f = frame(sim.player.s, F), u = W.ctx.U.uWind.value; W.pose(sdt);
+  ui.update(sim, dt, { wind: u.x * Math.sin(f.yaw) + u.z * Math.cos(f.yaw), slope: -Math.tan(f.pitch) * 100, wall: WEATHERS[env.weather].wall, shut: W.shut });
+  audio.update(sim, W.st, sdt); cams.update(dt, P, cams.view === 'free' ? '' : fin);
+  if (fin === 'tower' && finT > (cams.view === 'free' ? 1.5 : 4.2)) finish();
   return sdt;
+}
+function finish() {
+  mode = 'res'; const l = [...W.sim.horses].sort((a, b) => a.place - b.place), w = l[0], me = W.sim.player; wins[w.i] = (wins[w.i] || 0) + 1; store.set('wins', JSON.stringify(wins)); const g = (l[1].finishTime - w.finishTime).toFixed(2).replace('.', ',');
+  ui.results(l, `${name(w.i)} về nhất`, me === w ? `Con bạn chọn thắng, cách ${name(l[1].i)} ${g} giây.` : `Hơn ${name(l[1].i)} ${g} giây. ${name(me.i)}, con bạn theo dõi, về thứ ${me.place}.`);
 }
 // ---------- phim intro chạy trực tiếp trong game
 let score = null;
@@ -76,14 +94,16 @@ async function playIntro() {
   try { score ??= await renderIntroScore(DURATION, CUES); } catch { score = null; }
   if (mode !== 'wait') return; audio.music('intro'); director ??= createDirector(W); director.start(); introT = 0; mode = 'intro'; last = performance.now(); if (score) stopScore = audio.playBuffer(score, 0);
 }
-function endIntro() { stopScore?.(); stopScore = null; director?.stop(); title(); }
+function endIntro() { director?.stop(); title(); }
 
 // ---------- vòng lặp
 let last = 0, acc = 0, frames = 0;
 function step(dt) {
   if (mode === 'intro') { introT += dt; if (introT >= DURATION) { endIntro(); return; } director.frame(introT, dt); W.render(dt); return; }
+  if (mode === 'stable') return stableTick(dt);
   if (mode === 'pause' || mode === 'load' || mode === 'wait') return;
-  let sdt = dt; if (mode === 'title') titleTick(dt); else sdt = raceTick(dt); W.update(sdt, W.sim.player.s); W.render(sdt);
+  let sdt = dt; if (mode === 'title') titleTick(dt); else if (mode === 'res') { W.sim.step(dt); W.sim.drain(); W.pose(dt); cams.update(dt, W.sim.player, cams.view === 'free' ? '' : 'tower'); } else sdt = raceTick(dt);
+  W.update(sdt, W.sim.player.s); W.render(sdt || 1);                    // dừng hình: coi như phơi sáng dài để không nhoè chuyển động
 }
 function adapt(ms) {                                                  // giữ khung hình mượt: hạ độ phân giải trước, hạ chất lượng sau
   if (!auto || document.hidden) return; acc += ms; if (++frames < 45) return; const m = acc / frames; acc = frames = 0;
@@ -94,13 +114,14 @@ function loop(now) { requestAnimationFrame(loop); const ms = now - last; last = 
 (async () => {
   try {
     if (!FILM) await Promise.race([ui.ready, new Promise((r) => setTimeout(r, 1500))]);
-    if (!FILM) ui.loading(.02, 'Mười hai kỵ sĩ đang thắp lửa ở chuồng ngựa dưới chân núi.');
+    if (!FILM) ui.loading(.02, 'Đang thả ngựa ra đồng cỏ.');
     const sq = ui.settings.quality; auto = sq === 'auto' || sq === undefined; const q = FILM ? +(Q.get('q') ?? 3) : Q.has('q') ? +Q.get('q') : auto ? autoQ() : +sq; if (Q.has('q')) auto = false;
-    W = await createWorld($('gl'), q, (p) => FILM || ui.loading(p));
+    W = await createWorld($('gl'), q, (p) => FILM || ui.loading(p)); cams = createCameras(W);
     if (FILM) { ui.hideAll(); $('ui').style.display = 'none'; director = createDirector(W); window.film = director; window.W = W; window.READY = true; return; }
+    for (const i in looks) W.horses.wear(+i, wearOf(+i)); for (const k in env) ui.mark(k, env[k]); ui.mark('view', 'auto'); ui.mark('rate', 1); ui.follow(fav);
     audio.mute(!!ui.settings.mute); resize(); addEventListener('resize', resize);
-    W.seek(3, 24); titleTick(.016); W.update(.016); W.render(.016); ui.loading(.97); await audio.prepare(); ui.loading(1);
-    window.game = { W, ui, step, race, title, playIntro, get mode() { return mode; } }; title(); window.READY = true;
+    title(); ui.loading(.96); titleTick(.016); W.update(.016); W.render(.016); await audio.prepare(); ui.loading(1);
+    window.game = { W, ui, cams, step, race, title, stable, playIntro, pick, follow, get mode() { return mode; } }; title(); window.READY = true;
     if (!MANUAL) requestAnimationFrame((n) => { last = n; loop(n); });
   } catch (e) { console.error(e.stack || e); ui.loading(1, 'Trình duyệt này không chạy được WebGL 2. Hãy thử Chrome hoặc Safari bản mới.'); }
 })();

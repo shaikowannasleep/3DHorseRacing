@@ -1,6 +1,7 @@
 // Đạo diễn phim intro VÓ BÃO: mọi cảnh quay trong đúng thế giới của game. Dùng để chiếu trong game và để render video.
 import { LOGO } from './ui.js';
-import { frame, toWorld, GATES } from './course.js';
+import { strideLen } from './horse.js';
+import { toWorld, GATES } from './course.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, out = (x) => 1 - (1 - clamp(x)) ** 3;
 export const DURATION = 36;
@@ -12,7 +13,7 @@ export const CUES = [
   { t: at.stalls - .2, type: 'riser', dur: 2.3 }, { t: 12.2, type: 'silence', dur: .5 }, { t: 12.72, type: 'bell' }, { t: at.burst, type: 'drop' }, { t: at.burst + .1, type: 'gallopStart', speed: 17, n: 7 },
   { t: at.side, type: 'whoosh', pan: -.5 }, { t: at.hooves, type: 'hit' }, { t: at.forest + .1, type: 'whoosh', pan: .5 }, { t: at.gate + 1.15, type: 'thunder', dist: 60 }, { t: at.gate + 1.7, type: 'hit' },
   { t: at.jump + .5, type: 'fire', dur: 1.6 }, { t: at.jump + 1.1, type: 'whoosh' }, { t: at.sprint, type: 'crowd', dur: 5 }, { t: at.tower - .1, type: 'gallopStop' }, { t: at.tower + 1, type: 'title' }];
-const TEXT = [[.9, 4.1, 'Mỗi năm một chiều, cơn giông già trở về.'], [4.8, 7.4, 'Mười hai kỵ sĩ mang lửa chạy trước nó.'], [7.9, 10.2, 'Hai nghìn mét. Ba cánh cổng.'], [10.6, 12.2, 'Chỉ lửa tới kịp mới giữ được mặt trời.']];
+const TEXT = [[.9, 4.1, 'Mỗi năm một chiều, cơn giông già trở về.'], [4.8, 7.4, 'Mười hai con ngựa tự do chạy trước nó.'], [7.9, 10.2, 'Hai nghìn mét đất, bùn và gió.'], [10.6, 12.2, 'Không ai cầm cương.']];
 const TITLE = at.tower + 1.15;
 
 export function createDirector(W) {
@@ -30,12 +31,12 @@ export function createDirector(W) {
   function pack(S, v, { n = 12, stretch = 1, wide = 1, d0 = 0 } = {}) {
     for (let i = 0; i < 12; i++) {
       const h = H[i], o = PACK[i], w = Math.sin(local * .9 + i * 2.1) * .55; h.state = 'race'; h.s = i < n ? S + o[0] * stretch + w : -145 + i * .1; h.d = i < n ? d0 + o[1] * wide + .22 * Math.sin(local * .7 + i) : 60 + i * 3; h.vd = i < n ? .15 * Math.cos(local * .7 + i) : 0;
-      h.speed = i < n ? v : 0; h.h = 0; h.air = 0; h.burst = false; h.ember = 1; h.stumble = 0; h.strides = i < n ? (h.s + 200) / 6.7 + i * .37 : i; h.stride = h.strides % 1; h.gait = v > 9 ? 4 : v > 5 ? 3 : v > 0 ? 1 : 0;
+      h.speed = i < n ? v : 0; h.h = 0; h.air = 0; h.burst = false; h.stumble = 0; h.mud = .12; h.strides = i < n ? (h.s + 200) / strideLen(v || 1) + i * .37 : i; h.stride = h.strides % 1; h.gait = v > 9 ? 4 : v > 5 ? 3 : v > 0 ? 1 : 0;
     }
   }
   const reset = () => { for (let i = 0; i < 12; i++) horses.play(i, 'idle', 0, 0); };
   function inBarn(t, x, z) {                                          // Hạt Dẻ đứng trong lối đi giữa chuồng
-    pack(0, 0, { n: 0 }); W.pose(0, false); local2(x, 0, z, tA); const ax = buildings.barn.axis; horses.setPose(0, { x: tA.x, y: tA.y, z: tA.z, yaw: Math.atan2(ax.x, ax.z), pitch: 0, speed: 0, vd: 0, stride: 0, h: 0, burst: 0, ember: 1 }); horses.play(0, 'idle', t % 1.3, 1);
+    pack(0, 0, { n: 0 }); W.pose(0, false); local2(x, 0, z, tA); const ax = buildings.barn.axis; horses.setPose(0, { x: tA.x, y: tA.y, z: tA.z, yaw: Math.atan2(ax.x, ax.z), pitch: 0, speed: 0, vd: 0, stride: 0, h: 0, burst: 0 }); horses.play(0, 'idle', t % 1.3, 1);
   }
   // mỗi cảnh: init() khi cắt tới, run(k, dt) theo giây cục bộ -> trả về s tiêu điểm
   const S = {
@@ -68,13 +69,13 @@ export function createDirector(W) {
       const o = this.o, u = k - .62, s = o.s + u * 18.5; pack(s, 18.5, { n: 6, d0: o.d - .4, stretch: 2.6, wide: 1.25 }); H[1].d = o.d + 3.4; H[1].s = s - 2.2; H[3].d = o.d + 1.7; H[3].s = s - 6.5; for (let i = 0; i < 6; i++) { const h = H[i], y = clamp((h.s - o.s) / 18.5 / .76 + .5); h.h = Math.abs(h.d - o.d) < o.hw + .4 ? 4 * y * (1 - y) * 1.05 : 0; h.air = y; } H[0].burst = true;
       W.pose(dt); cam(o.s + 8.5, o.d - 2.7, .7, Math.min(o.s + 4.2, H[0].s), mix(o.d, H[0].d, .6), 1.35 + H[0].h * .7, 40, .02); pp.speed = .2; return s; } },
     sprint: { mood: { storm: .65, wet: 0, exposure: 1 }, storm: 1880, pre: 1.6, slow: .5, run(k, dt) {
-      const s = 1940 + k * 18; pack(s, 18, { n: 3, wide: .95 }); H[0].s = s + mix(-1.2, 2.6, ease(k / 1.1)); H[0].strides = (H[0].s + 200) / 6.7; H[0].stride = H[0].strides % 1; H[0].burst = true; W.pose(dt); cam(s + 9.5 - k * 1.5, -2.7, 1.05, s - 1, .3, 1.75, 33); pp.speed = .45; pp.focus = 9; pp.aperture = .2; return s; } },
+      const s = 1940 + k * 18; pack(s, 18, { n: 3, wide: .95 }); H[0].s = s + mix(-1.2, 2.6, ease(k / 1.1)); H[0].strides = (H[0].s + 200) / strideLen(18); H[0].stride = H[0].strides % 1; H[0].burst = true; W.pose(dt); cam(s + 9.5 - k * 1.5, -2.7, 1.05, s - 1, .3, 1.75, 33); pp.speed = .45; pp.focus = 9; pp.aperture = .2; return s; } },
     tower: { mood: { storm: .7, wet: 0, exposure: .92 }, storm: 1930, pre: 1, init() { this.z = 0; buildings.lightTower(0); fx.endBeacon(); }, run(k, dt) {
       pack(2030, 0, { n: 3, stretch: .8 }); for (let i = 0; i < 3; i++) { H[i].s = 2031 - i * 1.4; H[i].d = [0, -2.6, 2.7][i]; } W.pose(dt, false); horses.play(0, 'rear', clamp((k - .55) / 3.4) * 3.3, k > .5 && k < 3.9 ? 1 : 0);
       buildings.lightTower(out((k - .7) / .9)); if (k > 1.05 && !this.z) { this.z = 1; fx.beacon(buildings.towerTop); }
       const u = ease(k / 4.2); cam(mix(2020, 2013, u), mix(4.6, 5.6, u), mix(1.1, 2.4, u), 2052, -1.2, mix(8, 14.5, u), 54); pp.fade = ease((k - 3.55) / .6); return 2040; } },
   };
-  function pack0(i, h) { h.state = 'stall'; h.s = 0; h.d = -9.35 + ((i + 5) % 12) * 1.7; h.speed = 0; h.vd = 0; h.h = 0; h.burst = false; h.ember = 1; h.strides = 40 + i * .37; h.stride = h.strides % 1; h.gait = 0; }
+  function pack0(i, h) { h.state = 'stall'; h.s = 0; h.d = -9.35 + ((i + 5) % 12) * 1.7; h.speed = 0; h.vd = 0; h.h = 0; h.burst = false; h.strides = 40 + i * .37; h.stride = h.strides % 1; h.gait = 0; }
   function cutTo(name) {
     const c = S[name]; cur = name; reset(); Object.assign(pp, { speed: 0, aperture: 0, focus: 8, fade: 0, flash: 0, letterbox: 1 }); W.storm = c.storm ?? -999; c.z = 0; c.init?.(); atm.setMood({ ...c.mood, now: true }); const inside = name === 'barn' || name === 'eye'; W.veg.group.visible = !inside; fx.params.rain = inside ? 0 : rain0; buildings.setObstacles(name === 'jump' ? sim.obstacles : []);
     const n = Math.round((c.pre || 0) * 20); for (let i = n; i > 0; i--) { local = -i / 20; const fs = c.run(local, 1 / 20); if (post.quality !== 0) W.update(1 / 20, fs); } post.cut();   // chạy đà để bụi và mưa đã có sẵn khi cắt cảnh

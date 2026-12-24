@@ -1,4 +1,4 @@
-// VÓ BÃO: mô phỏng cuộc đua. C++ thuần, không libc, bước cố định 1/120 s, tất định theo hạt giống.
+// VÓ BÃO: mô phỏng cuộc đua của 12 con ngựa tự chạy, không có người điều khiển. C++ thuần, không libc, bước cố định 1/120 s, tất định theo hạt giống.
 // Không gian đường đua: s = mét dọc đường, d = mét ngang (+ = bên phải).
 #define EXPORT extern "C" __attribute__((visibility("default")))
 using real = double;
@@ -27,60 +27,60 @@ struct Rng {
   real gauss() { real t = 0; for (int i = 0; i < 6; i++) t += u(); return (t - 3) * 1.4142135; }   // xấp xỉ chuẩn(0,1), chặn ở ±4.2
 };
 
-// ---------- hằng số luật chơi ----------
-constexpr int N = 12, NG = 20, MAXO = 16, SLOT = 5, NLANE = 31;
-constexpr real DT = 1.0 / 120, CRUISE = 16.3, BURST = 3.2, GUST = 1.3, DRAFT = 0.5, VMAX = 21.5, DMAX = 10.4;
+// ---------- hằng số ----------
+// Luật lấy từ bản Unity: 2.000 m, con nào cũng về đích, cứ 100 m sức chạy lại đổi, 200 m cuối rút hết sức.
+constexpr int N = 12, NG = 20, MAXO = 16, NLANE = 31, NT = 243;
+constexpr real DT = 1.0 / 120, G = 9.81, VMAX = 21.5, DMAX = 10.4;
 constexpr real AIR = 0.75, JUMP_H = 1.05, CLEAR_H = 0.22, LEN = 2.6, WID = 0.9;
-constexpr real T_PERFECT = 0.09, T_GOOD = 0.17;
+constexpr real FINISH_S = 2000, SPRINT = 200, S0 = -160;
 constexpr real GATE[4] = {500, 1000, 1500, 2000};
-constexpr int PASS[4] = {9, 6, 3, 3};
-constexpr real HOOF_PH[4] = {0.0, 0.13, 0.30, 0.45};
 
 enum State { STALL, RACING, OUT, DONE };
-enum Ev { BEAT_PERFECT, BEAT_GOOD, BEAT_MISS, JUMP, LAND, CLEAN_JUMP, STUMBLE, SPLASH, OVERTAKE, GATE_SHUT, SWALLOWED, PLAYER_OUT, FINISH, GUST_IN, DRAFT_IN, HOOF };
+enum Ev { JUMP, LAND, CLEAN_JUMP, STUMBLE, SPLASH, LEAD, GATE_SHUT, FINISH, SLIP, BUMP, SPLIT, SPRINTING };
 
 struct Obstacle { int puddle; real s, d, w, len; };
 struct Gust { real d, w; };
-struct Ctrl { real steer; bool burst, tap, jump; };
+// Môi trường do giao diện chỉnh lúc đang chạy: wet 0..1 (bùn), wind dọc đường (+ = xuôi), cross ngang (+ = sang phải), storm = có bức tường bão đuổi không
+struct Env { real wet, wind, cross, storm; } E = {0, 4, 0, 1};
+real slope[NT], curve[NT];                                         // mỗi 10 m: độ dốc (rad, + = lên dốc), độ cong (1/m, + = rẽ phải)
 
-// Tính cách AI: pace = nhịp riêng theo 4 chặng (m/s), sd = sai số gõ nhịp (s)
-struct Persona { real pace[4], sd, gust, draft, hurdle, puddle, fail, sprint; };
+// Tính cách: pace = mức gắng sức cộng thêm theo 4 chặng, gust/draft/hurdle/puddle = trọng số khi chọn làn, fail = tỉ lệ nhảy hỏng, mudder = chịu bùn
+struct Persona { real pace[4], gust, draft, hurdle, puddle, fail, mudder; };
 constexpr Persona PERSONA[N] = {
-  //  chặng 1..4                 sd    gió  núp  rào  vũng trượt sprint
-  {{0.00, 0.00, 0.00, 0.00}, .030, 1.8, 0.8, 0.5, 2.2, .00, 240},   // 0 Hạt Dẻ khi tự chạy
-  {{0.55, 0.30, 0.00,-0.25}, .110, 0.8, 0.0, 0.7, 1.2, .10, 160},   // 1 dẫn đầu từ đầu
-  {{-.25, 0.00, 0.20, 0.50}, .110, 0.8, 0.8, 0.8, 1.3, .08, 260},   // 2 về cuối mới bứt
-  {{-.05, 0.05, 0.05, 0.15}, .120, 0.5, 1.8, 0.8, 1.3, .10, 200},   // 3 chuyên núp gió
-  {{0.05, 0.05, 0.05, 0.05}, .115, 0.8, 0.4,-0.5, 1.0, .22, 180},   // 4 mê nhảy, thỉnh thoảng hỏng
-  {{0.10, 0.05, 0.05, 0.00}, .125, 0.8, 0.5, 1.6, 3.2, .20, 190},   // 5 nhát nước
-  {{0.00, 0.10, 0.10, 0.05}, .100, 1.8, 0.2, 0.8, 1.2, .08, 180},   // 6 săn làn gió
-  {{0.10, 0.10, 0.10, 0.10}, .105, 0.7, 0.4, 0.9, 1.4, .05, 210},   // 7 đều đặn
-  {{0.35,-0.05, 0.25,-0.05}, .150, 0.9, 0.2, 0.3, 0.5, .25, 120},   // 8 bốc đồng
-  {{-.10, 0.15, 0.00, 0.25}, .100, 0.7, 1.0, 0.9, 1.4, .06, 230},   // 9 lão luyện
-  {{-.15,-0.05, 0.15, 0.20}, .130, 0.6, 0.7, 1.2, 1.4, .12, 220},   // 10 ì mà bền
-  {{0.20, 0.10, 0.05, 0.10}, .115, 1.1, 0.0, 0.5, 0.9, .15, 150},   // 11 hung hăng
+  {{0.00, 0.02, 0.03, 0.05}, 1.2, 0.8, 0.7, 1.6, .06, 0.5},   // 0 lì lợm
+  {{0.13, 0.06,-0.02,-0.08}, 0.8, 0.0, 0.7, 1.2, .10, 0.3},   // 1 dẫn đầu từ đầu
+  {{-.08,-0.03, 0.05, 0.16}, 0.8, 0.8, 0.8, 1.3, .08, 0.5},   // 2 về cuối mới bứt
+  {{-.03, 0.01, 0.02, 0.06}, 0.5, 1.8, 0.8, 1.3, .10, 0.4},   // 3 chuyên núp gió
+  {{0.01, 0.01, 0.01, 0.01}, 0.8, 0.4,-0.5, 1.0, .20, 0.5},   // 4 mê nhảy, thỉnh thoảng hỏng
+  {{0.04, 0.01, 0.01, 0.00}, 0.8, 0.5, 1.6, 3.2, .18, 0.0},   // 5 nhát nước
+  {{0.00, 0.03, 0.03, 0.01}, 1.8, 0.2, 0.8, 1.2, .08, 0.4},   // 6 săn làn gió
+  {{0.02, 0.02, 0.02, 0.02}, 0.7, 0.4, 0.9, 1.4, .05, 0.6},   // 7 đều đặn
+  {{0.10,-0.04, 0.08,-0.03}, 0.9, 0.2, 0.3, 0.5, .22, 0.8},   // 8 bốc đồng
+  {{-.04, 0.04, 0.00, 0.08}, 0.7, 1.0, 0.9, 1.4, .06, 0.7},   // 9 lão luyện
+  {{-.05,-0.02, 0.04, 0.07}, 0.6, 0.7, 1.2, 1.0, .10, 1.0},   // 10 ì mà bền, hợp bùn
+  {{0.06, 0.03, 0.02, 0.02}, 1.1, 0.0, 0.5, 0.9, .14, 0.6},   // 11 hung hăng
 };
 
 struct Horse {
-  real s, d, h, v, vd, stride, ember, stum, inv, air, jcd, gateV, outT, outV, outS, stumV, react, finT;
-  int state, combo, draft, burst, lock, rank, place, gusting, puddle, gates, judged, beatN, slot;
-  int persona; real form, planB, td, think, home, homeT, jumpLead; int jumpObs;      // AI
-  real p[6];                                                                        // s,d,h,v,vd,stride của bước trước (nội suy)
+  real s, d, h, v, vd, stride, stam, eff, stum, inv, air, jcd, stopS, stumV, react, finT, mud, slip, bump;
+  int state, draft, burst, rank, place, gusting, puddle, gates;
+  int persona; real form, mass, roll, rollS, td, think, home, homeT, jumpLead; int jumpObs;
+  real p[6];                                                       // s,d,h,v,vd,stride của bước trước (nội suy)
 };
 
 struct World {
   Horse h[N]; Gust g[NG]; Obstacle o[MAXO]; int no;
-  Rng rng; real time, storm, stormV, stormP; int running, finished, passed[4], autop, shownRank; real rankT, gustT, draftT, day[4];
+  Rng rng; real time, storm, stormV, stormP; int running, finished, passed[4], shut[4], lead, cand; real candT;
 } W;
 
-constexpr int COLS = 20, HEAD = 16, EVMAX = 256;
-real outH[N * COLS], outG[HEAD], outEv[EVMAX * 5], outS[NG * 4 + MAXO * 5]; int nEv;
+constexpr int COLS = 22, HEAD = 16, EVMAX = 256;
+real outH[N * COLS], outG[HEAD], outEv[EVMAX * 5], outS[NG * 4 + MAXO * 5], outT[NT * 2]; int nEv;
 void emit(Ev t, real a = 0, real b = 0, real c = 0, real d = 0) { if (nEv < EVMAX) { real* e = outEv + 5 * nEv++; e[0] = t; e[1] = a; e[2] = b; e[3] = c; e[4] = d; } }
 
-inline real strideLen(real v) { return mn(7.2, 1.6 + 0.36 * v); }                    // m mỗi sải
-inline real beatPeriod(real v) { return mx(0.6, 2 * strideLen(v) / mx(v, 2.0)); }    // 1 nhịp = 2 sải, khoá theo vó
+inline real strideLen(real v) { return mn(7.6, 1.3 + 0.32 * v); }                    // m mỗi sải, trùng với src/horse.js
 inline real gaitOf(real v) { constexpr real b[5] = {0, 1.6, 4, 8, 14}; for (int i = 1; i < 5; i++) if (v < b[i]) return i - 1 + (v - b[i - 1]) / (b[i] - b[i - 1]); return 4; }
 inline bool isIn(const Obstacle& o, const Horse& h, real pad) { return ab(h.d - o.d) < o.w / 2 + pad; }
+inline real track(const real* a, real s) { real f = clamp((s - S0) / 10, 0, NT - 1.001); int i = int(f); return mix(a[i], a[i + 1], f - i); }
 
 // ---------- dựng đường ----------
 void course() {
@@ -99,169 +99,142 @@ void course() {
 }
 
 void resetWorld(u32 seed) {
-  int ap = W.autop; memset(&W, 0, sizeof W); W.autop = ap; W.rng.a = seed * 2654435761u + 77; nEv = 0;
+  memset(&W, 0, sizeof W); W.rng.a = seed * 2654435761u + 77; nEv = 0;
   course();
-  int perm[N]; for (int i = 0; i < N; i++) perm[i] = i; for (int i = N - 1; i > 1; i--) { int j = 1 + int(W.rng.u() * i); int t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
-  // hạng phong độ hôm nay của 11 đối thủ: rải đều rồi xáo, để luôn có con yếu và con mạnh
-  int form[N]; for (int i = 1; i < N; i++) form[i] = i - 1; for (int i = N - 1; i > 1; i--) { int j = 1 + int(W.rng.u() * i); int t = form[i]; form[i] = form[j]; form[j] = t; }
-  for (int i = 0; i < N; i++) { Horse& h = W.h[i]; int slot = i == 0 ? SLOT : (i <= SLOT ? i - 1 : i); h.slot = slot;
-    h.d = h.td = h.home = -9.35 + 1.7 * slot; h.ember = 1; h.air = -1; h.state = STALL; h.persona = i == 0 ? 0 : perm[i]; h.jumpObs = -1; h.judged = -1; h.homeT = W.rng.range(2, 6);
-    h.form = i == 0 ? 0 : (form[i] / 10.0 - 0.5); h.react = i == 0 ? 0.02 : W.rng.range(0.03, 0.28); h.think = 1.2 + i * 0.03; h.planB = 1 + 0.2 * W.rng.u(); h.rank = slot + 1; }
-  for (auto& x : W.day) x = W.rng.range(-1, 1); W.storm = W.stormP = -75; W.shownRank = SLOT + 1;
+  int perm[N], form[N], slot[N]; for (int i = 0; i < N; i++) perm[i] = form[i] = slot[i] = i;
+  int* all[3] = {perm, form, slot}; for (int* a : all) for (int i = N - 1; i > 0; i--) { int j = int(W.rng.u() * (i + 1)); int t = a[i]; a[i] = a[j]; a[j] = t; }
+  for (int i = 0; i < N; i++) { Horse& h = W.h[i]; h.d = h.td = h.home = -9.35 + 1.7 * slot[i]; h.stam = 1; h.air = -1; h.state = STALL; h.persona = perm[i]; h.jumpObs = -1; h.homeT = W.rng.range(2, 6);
+    h.form = form[i] / 11.0 - 0.5; h.mass = W.rng.range(455, 560); h.react = W.rng.range(0.02, 0.26); h.think = 1.2 + i * 0.03; h.rank = slot[i] + 1; h.rollS = -1; h.stride = W.rng.u(); }
+  W.storm = W.stormP = -75; W.lead = W.cand = -1;
   for (auto& h : W.h) { h.p[0] = h.s; h.p[1] = h.d; h.p[2] = h.h; h.p[3] = h.v; h.p[4] = h.vd; h.p[5] = h.stride; }
 }
 
-// ---------- AI ----------
+// ---------- chọn làn và nhịp chạy ----------
 real laneCost(int i, real c, const Persona& P) {
   Horse& h = W.h[i]; real cost = 0.09 * ab(c - h.d) + 0.12 * ab(c - h.td) + 0.05 * ab(c - h.home) + 0.9 * sat(ab(c) - 8.9);
   real ls = h.s + h.v * 1.2; int k = int(clamp(ls / 100, 0, NG - 1)); real gd = ab(c - W.g[k].d);
-  cost -= P.gust * (1 - smooth(W.g[k].w - 1.2, W.g[k].w + 0.8, gd));
+  cost -= P.gust * (1 - smooth(W.g[k].w - 1.2, W.g[k].w + 0.8, gd)) + 40 * track(curve, h.s + 25) * -c;                           // bám phía trong khúc cua
   for (int q = 0; q < W.no; q++) { const Obstacle& o = W.o[q]; real x = o.s - h.s; if (x < -1 || x > 48) continue; real e = ab(c - o.d) - o.w / 2; real near = 1 - 0.4 * sat(x / 48);
-    cost += near * (o.puddle ? P.puddle : P.hurdle) * (1 - smooth(0.2, 1.1, e)); }
+    cost += near * (o.puddle ? P.puddle * (0.6 + 0.8 * E.wet) : P.hurdle) * (1 - smooth(0.2, 1.1, e)); }
   for (int j = 0; j < N; j++) { if (j == i) continue; const Horse& a = W.h[j]; real x = a.s - h.s, dd = ab(c - a.d); if (x < -4.5 || x > 16) continue;
     if (x < 3.4) { real side = a.d - h.d; bool cross = side * (c - h.d) > 0 && ab(c - h.d) > ab(side) - 1.25; if (cross) cost += 3.0 * (1 - sat((ab(x) - 3) / 1.5)); if (dd < 1.5) cost += 1.6 * (1.5 - dd); }
-    else if (dd < 1.4) { real closing = h.v + 0.4 - a.v; cost += (closing > 0 ? 1.7 : 0.5) * (1 - x / 17) * (1 - dd / 2.4); if (x < 9 && a.state == RACING) cost -= P.draft * (h.ember < 0.8 ? 1.0 : 0.3) * (1 - dd / 1.8); } }
+    else if (dd < 1.4) { real closing = h.v + 0.4 - a.v; cost += (closing > 0 ? 1.7 : 0.5) * (1 - x / 17) * (1 - dd / 2.4); if (x < 9 && a.state == RACING) cost -= P.draft * (h.stam < 0.8 ? 1.0 : 0.4) * (1 - dd / 1.8); } }
   return cost;
 }
 
-Ctrl think(int i) {
-  Horse& h = W.h[i]; const Persona& P = PERSONA[h.persona]; Ctrl c{};
-  if (h.state != RACING) return c;
+/** Trả về tốc độ ngang mong muốn; jump = có nhảy không. */
+real think(int i, bool& jump) {
+  Horse& h = W.h[i]; const Persona& P = PERSONA[h.persona]; jump = false; if (h.state != RACING) return 0;
   h.homeT -= DT; if (h.homeT < 0) { h.homeT = W.rng.range(4, 9); h.home = clamp(h.home + W.rng.range(-5, 5), -8, 8); }
   h.think -= DT;
   if (h.think < 0) { h.think = 0.26 + 0.1 * W.rng.u(); real best = 1e9, bd = h.td; for (int k = 0; k < NLANE; k++) { real c2 = -9.75 + 0.65 * k, x = laneCost(i, c2, P); if (x < best) { best = x; bd = c2; } } if (best < laneCost(i, h.td, P) - 0.12) h.td = bd; }
-  c.steer = clamp((h.td - h.d) * 1.15, -3.4, 3.4) / 5.5;
-  // nhảy rào: canh trước, đôi khi hỏng
   for (int q = 0; q < W.no; q++) { const Obstacle& o = W.o[q]; real x = o.s - h.s; if (o.puddle || x < 0 || x > 30) continue;
-    if (h.jumpObs != q) { h.jumpObs = q; h.jumpLead = W.rng.u() < P.fail ? W.rng.range(-0.1, 0.03) : clamp(AIR / 2 + 0.05 * W.rng.gauss(), 0.22, 0.55); }
-    if (isIn(o, h, 0.6) && x < h.v * h.jumpLead) c.jump = true; }
-  // gõ nhịp với sai số riêng
-  real B = h.stride / 2; if (B >= h.planB) { c.tap = true; real sd = P.sd; h.planB = flr(B + 0.5) + 1 + clamp(W.rng.gauss() * sd / beatPeriod(h.v), -0.45, 0.45); }
-  // bứt tốc: giành suất qua cổng, dốc hết ở chặng cuối
-  int g = h.gates; real dist = GATE[g] - h.s;
-  if (g < 3) { int cut = PASS[g]; bool tight = h.rank >= cut - 1 && h.rank <= cut + 3; c.burst = dist < P.sprint && (i == 0 ? h.rank > 1 : tight) && h.ember > (h.burst ? 0.12 : 0.35);
-    if (i == 0 && h.ember > (h.burst ? 0.72 : 0.97) && h.s > 60) c.burst = true;
-    if (h.persona == 1 && h.s > 20 && h.s < 110) c.burst = true;
-    if (h.persona == 8 && h.ember > (h.burst ? 0.55 : 0.95)) c.burst = true; }
-  else c.burst = dist < 40 + h.ember / 0.16 * 19 * (0.75 + P.sprint / 800) || h.ember > (h.burst ? 0.8 : 0.98);
-  return c;
+    if (h.jumpObs != q) { h.jumpObs = q; h.jumpLead = W.rng.u() < P.fail * (1 + E.wet) ? W.rng.range(-0.1, 0.03) : clamp(AIR / 2 + 0.05 * W.rng.gauss(), 0.22, 0.55); }
+    if (isIn(o, h, 0.6) && x < h.v * h.jumpLead) jump = true; }
+  return clamp((h.td - h.d) * 1.15, -3.4, 3.4);
 }
 
-// Phong độ + nhịp chặng + co giãn nhẹ theo người chơi và cả đoàn (chỉ AI)
-struct Tune { real base[4], form, ahead, behind, pack, day, fday; } T = {{-1.7, -1.5, 0.05, -0.9}, 1.4, 1.1, 2.2, 0.05, 1.3, 1.8};
-real aiPace(int i, real mean) {
-  const Horse& h = W.h[i]; const Persona& P = PERSONA[h.persona]; int g = h.gates > 3 ? 3 : h.gates; real x = P.pace[g] + T.base[g] + T.form * h.form;
-  const Horse& p = W.h[0]; if (p.state == RACING) { real gap = h.s - p.s; x += gap > 0 ? -T.ahead * sat((gap - 5) / 30) : T.behind * (g == 3 ? sat(-gap / 18) : sat((-gap - 4) / 30)); }
-  x += T.day * W.day[g] * (g == 3 ? T.fday : g ? 1 : 0.5);
-  return x + clamp((mean - h.s) / 30, -1, 1) * T.pack;
+struct Tune { real cruise, form, roll, pack, sprint, drive, top, burn, rest, day; } T = {0.44, 0.10, 0.055, 0.06, 0.42, 9.0, 20.6, 0.0125, 0.0040, 0.0};
+/** Mức gắng sức 0..1.1 mà con ngựa muốn dùng lúc này. */
+real effort(Horse& h, real mean) {
+  const Persona& P = PERSONA[h.persona]; int g = h.s < 500 ? 0 : h.s < 1000 ? 1 : h.s < 1500 ? 2 : 3;
+  if (h.s - h.rollS >= 100 || h.rollS < 0) { h.rollS = h.s < 0 ? 0 : flr(h.s / 100) * 100; h.roll = W.rng.range(-1, 1); }          // như Unity: mỗi 100 m gieo lại
+  real left = FINISH_S - h.s, e = T.cruise + P.pace[g] + T.form * h.form + T.roll * h.roll + T.pack * clamp((mean - h.s) / 25, -1, 1);
+  if (left < SPRINT) e += T.sprint * smooth(SPRINT, SPRINT * 0.55, left) * (0.75 + 0.25 * h.roll);
+  if (h.s < 45) e = 1.05;                                                                                                          // bật khỏi cổng
+  return clamp(e, 0.2, 0.34 + 0.86 * smooth(0, 0.35, h.stam));                                                                     // cạn sức thì không ép thêm được
 }
 
-// ---------- luật cho một con ----------
-void judge(int i) {
-  Horse& h = W.h[i]; if (h.v < 5) return; real B = h.stride / 2; int k = int(flr(B + 0.5)); if (k <= h.judged) return;
-  h.judged = k; h.beatN = k; real e = (B - k) * beatPeriod(h.v), a = ab(e);
-  if (a <= T_PERFECT) { h.combo = h.combo < 10 ? h.combo + 1 : 10; h.ember = sat(h.ember + 0.012); if (!i) emit(BEAT_PERFECT, h.combo, e); }
-  else if (a <= T_GOOD) { if (h.combo < 6) h.combo++; if (!i) emit(BEAT_GOOD, h.combo, e); }
-  else { h.combo /= 2; if (!i) emit(BEAT_MISS, h.combo, e); }
-}
-
-void stepHorse(int i, const Ctrl& c, real mean) {
-  Horse& h = W.h[i]; real vt = 0, acc = 5.2, dec = 3.5; bool player = i == 0;
-  if (h.state == STALL) return;
+void stepHorse(int i, real mean) {
+  Horse& h = W.h[i]; if (h.state == STALL) return; bool jump; real want = think(i, jump);
+  const Persona& P = PERSONA[h.persona]; real acc = 0, k = track(curve, h.s);
+  h.inv -= DT; h.bump -= DT; h.slip = mx(0, h.slip - DT);
   if (h.state == RACING) {
     if (h.react > 0) { h.react -= DT; return; }
-    if (c.tap) judge(i);
-    int bn = int(flr(h.stride / 2 + 0.5)); if (bn - h.beatN > 3) { h.beatN = bn - 3; if (h.combo > 0) h.combo--; }
-    // núp gió
-    int dr = 0; for (int j = 0; j < N; j++) if (j != i && W.h[j].state == RACING) { real x = W.h[j].s - h.s; if (x > 2 && x < 9 && ab(W.h[j].d - h.d) < 1.3) dr = 1; }
-    if (player) { W.draftT -= DT; if (dr) { if (!h.draft && W.draftT < 0) emit(DRAFT_IN); W.draftT = 0.6; } } h.draft = dr;
-    const Gust& g = W.g[int(clamp(h.s / 100, 0, NG - 1))]; int gu = h.s > 0 && ab(h.d - g.d) < g.w;
-    if (player) { W.gustT -= DT; if (gu) { if (!h.gusting && W.gustT < 0) emit(GUST_IN, int(clamp(h.s / 100, 0, NG - 1))); W.gustT = 0.4; } } h.gusting = gu;
-    // than hồng
-    if (h.ember <= 0) h.lock = 1; if (h.ember >= 0.2) h.lock = 0;
-    h.burst = c.burst && !h.lock && h.stum <= 0 && h.s > 1;
-    h.ember = sat(h.ember + DT * (h.burst ? -0.16 : dr ? 0.09 : 0.026));
-    vt = CRUISE * (1 + 0.006 * h.combo) + (h.burst ? BURST : 0) + (gu ? GUST : 0) + (dr ? DRAFT : 0);
-    if (!player) vt += aiPace(i, mean);
-    vt = mn(vt, player ? VMAX : VMAX + 0.6);
-    // chướng ngại
+    // núp gió, làn gió giật
+    int dr = 0; for (int j = 0; j < N; j++) if (j != i && W.h[j].state == RACING) { real x = W.h[j].s - h.s; if (x > 2 && x < 9 && ab(W.h[j].d - h.d) < 1.3) dr = 1; } h.draft = dr;
+    const Gust& g = W.g[int(clamp(h.s / 100, 0, NG - 1))]; h.gusting = h.s > 0 && ab(h.d - g.d) < g.w;
+    // mặt đường
     int pud = 0;
     for (int q = 0; q < W.no; q++) { const Obstacle& o = W.o[q];
       if (o.puddle) { if (ab(h.s - o.s) < o.len / 2 && isIn(o, h, 0.2) && h.air < 0) pud = 1; }
       else if (h.s < o.s && h.s + h.v * DT >= o.s && isIn(o, h, 0.25)) {
-        if (h.air >= 0 && h.h > CLEAR_H) { h.v += 0.6; h.ember = sat(h.ember + 0.06); emit(CLEAN_JUMP, i, q); }
-        else if (h.inv <= 0) { h.stumV = h.v * 0.55; h.stum = 0.8; h.inv = 1.2; h.ember = sat(h.ember - 0.1); h.combo /= 2; emit(STUMBLE, i, q); } } }
-    if (pud) { if (!h.puddle) emit(SPLASH, i, h.v); vt -= 2.5; dec = 7; } h.puddle = pud;
+        if (h.air >= 0 && h.h > CLEAR_H) emit(CLEAN_JUMP, i, q);
+        else if (h.inv <= 0) { h.stumV = h.v * 0.62; h.stum = 0.9; h.inv = 1.4; h.stam = sat(h.stam - 0.03); emit(STUMBLE, i, q); } } }
+    if (pud && !h.puddle) { emit(SPLASH, i, h.v); h.mud = sat(h.mud + 0.10 + 0.10 * E.wet); } h.puddle = pud;
+    real grip = 0.95 - 0.38 * E.wet * (1 - 0.4 * P.mudder) - 0.15 * pud;
+    // lực trên một kg: đẩy - cản gió - lún mặt đường - dốc
+    real e = effort(h, mean); h.eff += (e - h.eff) * DT * 2.2; h.burst = h.eff > 0.80 && h.s > 60; if (h.burst && h.s > FINISH_S - SPRINT && h.gates < 4) { h.gates = 4; emit(SPRINTING, i); }
+    real rel = h.v - E.wind - (h.gusting ? 9 : 0), drag = 0.5 * 1.2 * 1.15 * (dr ? 0.55 : 1) * rel * ab(rel) / h.mass;
+    real sink = 0.34 + 0.50 * E.wet * (1 - 0.32 * P.mudder) + (pud ? 4.2 : 0), hill = G * track(slope, h.s) /* dốc dưới 5 độ: sin x ~ x */;
+    real push = h.air >= 0 || h.stum > 0.35 ? 0 : mn(T.drive * h.eff * mx(0, 1 - h.v / T.top), grip * 6.2);                         // lực đẩy không vượt được độ bám
+    acc = push - (h.air >= 0 ? drag : drag + sink * sat(h.v / 3) + hill);
+    // sức bền: gắng càng mạnh càng tốn (bậc hai), lên dốc và bùn tốn thêm
+    h.stam = sat(h.stam + DT * (T.rest - T.burn * (h.eff * h.eff * 2.2 + 0.25 * mx(0, hill) + 0.30 * E.wet * (1 - 0.35 * P.mudder))));
+    h.mud = sat(h.mud + DT * E.wet * h.v / 2600 * (dr ? 2.2 : 1));
+    // trượt chân: rẽ gấp khi đường trơn
+    real side = ab(want - h.vd) / 0.16 + h.v * h.v * ab(k); if (h.slip <= 0 && h.inv <= 0 && h.air < 0 && h.v > 11 && side > grip * 17 && W.rng.u() < DT * 1.4 * E.wet) { h.slip = 0.55; h.stum = 0.45; h.stumV = h.v * 0.88; h.inv = 2.5; h.vd += (want > 0 ? 1 : -1) * 0.8; emit(SLIP, i); }
+    // bị chắn: hãm theo con phía trước
+    real cap = 99; for (int j = 0; j < N; j++) if (j != i) { const Horse& a = W.h[j]; real x = a.s - h.s, dd = ab(a.d - h.d); if (x > 1.7 && x < 7 && dd < 0.98) cap = mn(cap, a.v + 1.5 * (x - 2.95) + 3.5 * smooth(0.75, 0.98, dd)); }
+    if (cap < h.v) acc = mn(acc, clamp((cap - h.v) * 5, -9, 0));
     // nhảy
-    h.jcd -= DT; if (c.jump && h.air < 0 && h.jcd <= 0 && h.v > 5 && h.stum <= 0.3) { h.air = 0; emit(JUMP, i); }
-    acc *= smooth(-0.25, 0.35, h.s + h.v * 0.1 + 0.02);
-  } else if (h.state == OUT) {                                     // ghìm cương, bão trôi qua
-    h.outT += DT; vt = h.outV * (1 - smooth(0, 4, h.outT)); if (h.outS > 0) { real rem = h.outS - h.s; vt = rem < 0.2 ? 0 : mn(vt, root(2 * 6.4 * rem)); } dec = 12; h.burst = 0; h.draft = 0; h.gusting = 0;
-  } else {                                                         // về đích: chậm dần rồi dừng trước 2030
-    real rem = h.outV - h.s; vt = mn(root(2 * 5.6 * mx(rem - 0.05, 0)) , 19); if (rem < 0.3) vt = 0; dec = 9; acc = 2; h.burst = 0; h.draft = 0; h.gusting = 0;
+    h.jcd -= DT; if (jump && h.air < 0 && h.jcd <= 0 && h.v > 5 && h.stum <= 0.3) { h.air = 0; emit(JUMP, i); }
+  } else {                                                         // về đích: chậm dần, qua nước kiệu rồi dừng
+    real rem = h.stopS - h.s, vt = mn(root(2 * 4.6 * mx(rem - 0.05, 0)), 19); if (rem < 6) vt = mn(vt, 0.5 + rem * 0.75); if (rem < 0.25) vt = 0; h.eff = 0.2; acc = clamp((vt - h.v) * 9, -9, 2); h.burst = h.draft = h.gusting = 0; h.stam = sat(h.stam + DT * 0.01);
+    for (int j = 0; j < N; j++) if (j != i) { const Horse& a = W.h[j]; real x = a.s - h.s; if (x > 1.2 && x < 6 && ab(a.d - h.d) < 0.98) acc = mn(acc, clamp((a.v + 1.8 * (x - 3.2) - h.v) * 6, -12, 2)); }
+    want = clamp((h.td - h.d) * 1.6, -3, 3) * sat(h.v / 6);
   }
   if (h.air >= 0) { h.air += DT; real u = h.air / AIR; h.h = 4 * JUMP_H * u * (1 - u); if (u >= 1) { h.air = -1; h.h = 0; h.jcd = 0.12; emit(LAND, i); } }
-  h.inv -= DT; h.stum = mx(0, h.stum - DT);
-  if (h.stumV > 0) { h.v -= 60 * DT; if (h.v <= h.stumV) { h.v = h.stumV; h.stumV = 0; } }
-  // bị chắn: hãm theo con phía trước
-  real cap = 99; for (int j = 0; j < N; j++) if (j != i) { const Horse& a = W.h[j]; real x = a.s - h.s, dd = ab(a.d - h.d); if (x > 1.7 && x < 7 && dd < 0.98) cap = mn(cap, a.v + 1.5 * (x - 2.95) + 3.5 * smooth(0.75, 0.98, dd)); }
-  if (cap < vt) { vt = mx(cap, 0); if (cap < h.v) dec = 9; }
-  real dv = vt - h.v; real a = h.state == OUT || h.state == DONE ? dv * 12 : dv * (dv < 0 ? (dec > 5 ? 5 : 1.3) : 1.1); h.v = mx(0, h.v + DT * clamp(a, -dec, acc));
-  // ngang
-  real want = 0; if (h.state == RACING) want = c.steer * 5.5 * sat(h.v / 10) * smooth(2.5, 9, h.s) * (h.stum > 0 ? 0.4 : 1) * (h.air >= 0 ? 0.55 : 1);
-  else if (h.state == DONE) want = clamp((h.td - h.d) * 1.6, -3, 3) * sat(h.v / 6);
+  h.stum = mx(0, h.stum - DT); if (h.stumV > 0) { h.v -= 46 * DT; if (h.v <= h.stumV) { h.v = h.stumV; h.stumV = 0; } }
+  h.v = clamp(h.v + acc * DT, 0, VMAX);
+  // ngang: gió tạt và lực ly tâm đẩy ngựa lệch, chân phải chống lại trong giới hạn độ bám
+  if (h.state == RACING) want = want * sat(h.v / 10) * smooth(2.5, 9, h.s) * (h.stum > 0 ? 0.4 : 1) * (h.air >= 0 ? 0.55 : 1) + 0.030 * E.cross * (h.air >= 0 ? 2.5 : 1) - 0.16 * k * h.v * h.v * (0.4 + E.wet);
   real room = DMAX - (want > 0 ? h.d : -h.d); want = clamp(want, -mx(room, 0) * 3.5, mx(room, 0) * 3.5);
-  real k = 1 / 0.16; h.vd += (want - h.vd) * (k * DT / (1 + k * DT));
-  h.d = clamp(h.d + h.vd * DT, -DMAX, DMAX); h.s += h.v * DT;
-  real s0 = h.stride; h.stride += h.v * DT / strideLen(h.v);
-  if (player && h.air < 0 && h.v > 0.3) for (int f = 0; f < 4; f++) if (flr(h.stride - HOOF_PH[f]) > flr(s0 - HOOF_PH[f])) emit(HOOF, f, h.v);
+  real q = (h.slip > 0 ? 0.35 : 1) / 0.16; h.vd += (want - h.vd) * (q * DT / (1 + q * DT));
+  h.d = clamp(h.d + h.vd * DT, -DMAX, DMAX); h.s += h.v * DT / clamp(1 - k * h.d, 0.85, 1.15);                                       // chạy vòng ngoài thì đường dài hơn
+  h.stride += h.v * DT / strideLen(h.v);
 }
 
+// Va chạm hai elip: đẩy nhau ra theo khối lượng, truyền vận tốc ngang; đủ mạnh thì báo "chen nhau"
 void collide() {
   for (int it = 0; it < 2; it++) for (int i = 0; i < N; i++) for (int j = i + 1; j < N; j++) { Horse &a = W.h[i], &b = W.h[j]; if (a.state == STALL) continue;
-    real x = (b.s - a.s) / (LEN + 0.15); if (ab(x) >= 1) continue; real y = b.d - a.d, sg = y > 0 || (y == 0 && i & 1) ? 1 : -1, r = root(1 - x * x), pen = (WID + 0.16) * r - ab(y);
-    if (pen > 0) { real p = sg * pen * 9 * DT * 0.5; a.d = clamp(a.d - p, -DMAX, DMAX); b.d = clamp(b.d + p, -DMAX, DMAX); }
-    real soft = pen + 0.3; if (soft > 0 && it == 0) { real rel = (b.vd - a.vd) * sg, imp = (mn(soft, 0.6) * 5 + mx(-rel, 0) * 7) * DT * sg * r; a.vd -= imp; b.vd += imp; } }
+    real x = (b.s - a.s) / (LEN + 0.15); if (ab(x) >= 1) continue; real y = b.d - a.d, sg = y > 0 || (y == 0 && i & 1) ? 1 : -1, r = root(1 - x * x), pen = (WID + 0.16) * r - ab(y), wa = b.mass / (a.mass + b.mass), wb = 1 - wa;
+    if (pen > 0) { real p = sg * pen * 9 * DT; a.d = clamp(a.d - p * wa, -DMAX, DMAX); b.d = clamp(b.d + p * wb, -DMAX, DMAX); }
+    real soft = pen + 0.3; if (soft > 0 && it == 0) { real rel = (b.vd - a.vd) * sg, imp = 2 * (mn(soft, 0.6) * 5 + mx(-rel, 0) * 7) * DT * sg * r; a.vd -= imp * wa; b.vd += imp * wb;
+      if (-rel > 0.65 && pen > -0.10 && a.bump <= 0 && b.bump <= 0 && a.v > 8) { a.bump = b.bump = 2.5; a.v -= 0.25; b.v -= 0.25; emit(BUMP, i, j, -rel); } } }
 }
 
 void ranks() {
   int ord[N], n = 0; for (int i = 0; i < N; i++) if (W.h[i].state <= RACING) ord[n++] = i;
   for (int i = 1; i < n; i++) for (int j = i; j > 0 && W.h[ord[j]].s > W.h[ord[j - 1]].s; j--) { int t = ord[j]; ord[j] = ord[j - 1]; ord[j - 1] = t; }
   for (int i = 0; i < n; i++) W.h[ord[i]].rank = W.finished + 1 + i;
-  Horse& p = W.h[0]; if (p.state != RACING) return;
-  if (p.rank == W.shownRank || p.s < 25) { W.rankT = 0; if (p.s < 25) W.shownRank = p.rank; } else if ((W.rankT += DT) > 0.22) { emit(OVERTAKE, W.shownRank, p.rank); W.shownRank = p.rank; W.rankT = 0; }
+  if (W.finished || !n || W.h[ord[0]].s < 30) return; int l = ord[0];
+  if (l == W.lead) { W.candT = 0; return; } if (l != W.cand) { W.cand = l; W.candT = 0; } if ((W.candT += DT) > 0.35) { emit(LEAD, l, W.lead); W.lead = l; W.candT = 0; }
 }
 
 void gates() {
-  for (;;) {                                                       // xử lý theo đúng thứ tự thời gian trong bước
-    int bi = -1; real bt = -1; for (int i = 0; i < N; i++) { Horse& h = W.h[i]; if (h.state != RACING || h.s < GATE[h.gates]) continue; real t = (h.s - GATE[h.gates]) / mx(h.v, 0.1); if (t > bt) { bt = t; bi = i; } }
-    if (bi < 0) return;
-    Horse& h = W.h[bi]; int g = h.gates++; W.passed[g]++;
-    if (g == 3) { h.state = DONE; h.rank = h.place = ++W.finished; h.finT = W.time - bt; h.outV = 2029 - 1.7 * (h.place - 1);
-      real best = 99; for (int k = 0; k < 5; k++) { real sd = -7 + 3.5 * k; bool used = false; for (auto& o : W.h) if (&o != &h && o.state == DONE && ab(o.td - sd) < 1) used = true; if (!used && ab(sd - h.d) < best) { best = ab(sd - h.d); h.td = sd; } }
-      emit(FINISH, bi, h.place, h.finT); continue; }
-    if (W.passed[g] == PASS[g]) { emit(GATE_SHUT, g, bi, PASS[g]); ranks();
-      for (int r = PASS[g] + 1; r <= N; r++) { int i = -1; for (int k = 0; k < N; k++) if (W.h[k].state == RACING && W.h[k].gates <= g && (i < 0 || W.h[k].s > W.h[i].s)) i = k;
-        if (i < 0) break; Horse& o = W.h[i]; o.state = OUT; o.outT = 0; o.outV = o.v; o.outS = 500 * (g + 1) - o.s > 24 ? 500 * (g + 1) - 4.5 - 0.35 * r : 0; o.rank = o.place = r; o.finT = W.time; emit(SWALLOWED, i, g, r); if (!i) emit(PLAYER_OUT, g, r); } }
-  }
+  for (int g = 0; g < 3; g++) { if (!W.passed[g]) for (int i = 0; i < N; i++) if (W.h[i].state == RACING && W.h[i].s >= GATE[g]) { W.passed[g] = 1; emit(SPLIT, g, i, W.time); break; }
+    if (W.passed[g] && !W.shut[g]) { real last = 1e9; for (auto& h : W.h) last = mn(last, h.s); if (last > GATE[g] + 7) { W.shut[g] = 1; emit(GATE_SHUT, g); } } }   // cổng sập sau con cuối, chắn bão lại
+  for (;;) {                                                       // về đích: theo đúng thứ tự thời gian trong bước
+    int bi = -1; real bt = -1; for (int i = 0; i < N; i++) { Horse& h = W.h[i]; if (h.state != RACING || h.s < FINISH_S) continue; real t = (h.s - FINISH_S) / mx(h.v, 0.1); if (t > bt) { bt = t; bi = i; } }
+    if (bi < 0) return; Horse& h = W.h[bi]; h.state = DONE; h.rank = h.place = ++W.finished; h.finT = W.time - bt; int row = (h.place - 1) / 4; h.stopS = 2038 - 5.0 * row;
+    real best = 99; for (int k = 0; k < 4; k++) { real sd = -6 + 4 * k + (row & 1 ? 1.5 : 0); bool used = false; for (auto& o : W.h) if (&o != &h && o.state == DONE && (o.place - 1) / 4 == row && ab(o.td - sd) < 1) used = true; if (!used && ab(sd - h.d) < best) { best = ab(sd - h.d); h.td = sd; } }
+    emit(FINISH, bi, h.place, h.finT); }
 }
 
 void stormStep() {
-  real last = 1e9; int g = 0; for (auto& h : W.h) if (h.state == RACING && h.s < last) { last = h.s; g = h.gates; }
-  W.stormP = W.storm; real tgt, cap = 1e9, ff = 0;
-  if (last > 1e8) tgt = 1985;
-  else { tgt = last - 38 - 5 * (smooth(0, 1, ab(W.time * 0.11 - 2 * flr(W.time * 0.055) - 1)) * 2 - 1); real dist = GATE[g] - last; tgt += 11 * (1 - smooth(30, 160, dist)); cap = last - 16; ff = 16; }
-  real want = clamp(ff + (tgt - W.storm) * 0.7, 0, 30); W.stormV += clamp(want - W.stormV, -14 * DT, 14 * DT);
-  if (last > 1e8) W.stormV = mn(W.stormV, mx(0, (1985 - W.storm)) * 1.0);
-  W.storm = mx(W.storm, mn(W.storm + W.stormV * DT, cap));
+  real last = 1e9; for (auto& h : W.h) if (h.state == RACING) last = mn(last, h.s);
+  W.stormP = W.storm; if (E.storm < 0.5) { W.storm = mx(-900, W.storm - 60 * DT); W.stormV = 0; return; }
+  real tgt = last > 1e8 ? 1985 : last - 40 - 7 * (smooth(0, 1, ab(W.time * 0.09 - 2 * flr(W.time * 0.045) - 1)) * 2 - 1); if (W.storm < last - 160 && last < 1e8) W.storm = last - 160;
+  real want = clamp((last > 1e8 ? 0 : 16) + (tgt - W.storm) * 0.7, 0, 30); W.stormV += clamp(want - W.stormV, -14 * DT, 14 * DT); if (last > 1e8) W.stormV = mn(W.stormV, mx(0, 1985 - W.storm));
+  W.storm = mx(W.storm, mn(W.storm + W.stormV * DT, last > 1e8 ? 1985 : last - 16));
 }
 
-void tick(Ctrl pc) {
+void tick() {
   for (auto& h : W.h) { h.p[0] = h.s; h.p[1] = h.d; h.p[2] = h.h; h.p[3] = h.v; h.p[4] = h.vd; h.p[5] = h.stride; }
   W.stormP = W.storm; if (!W.running) return;
   W.time += DT; real mean = 0; int n = 0; for (auto& h : W.h) if (h.state == RACING) mean += h.s, n++; if (n) mean /= n;
-  Ctrl c[N]; for (int i = 0; i < N; i++) c[i] = i || W.autop ? think(i) : pc;
-  for (int i = 0; i < N; i++) stepHorse(i, c[i], mean);
+  for (int i = 0; i < N; i++) stepHorse(i, mean);
   collide(); gates(); ranks(); stormStep();
 }
 }  // namespace
@@ -271,23 +244,24 @@ EXPORT real* horses_ptr() { return outH; }
 EXPORT real* head_ptr() { return outG; }
 EXPORT real* events_ptr() { return outEv; }
 EXPORT real* setup_ptr() { return outS; }
+EXPORT real* terrain_ptr() { return outT; }
 EXPORT int horse_cols() { return COLS; }
+EXPORT int terrain_len() { return NT; }
 EXPORT int event_count() { return nEv; }
 EXPORT void clear_events() { nEv = 0; }
-EXPORT void autopilot(int on) { W.autop = on; }
+EXPORT void terrain() { for (int i = 0; i < NT; i++) { slope[i] = outT[i]; curve[i] = outT[NT + i]; } }
+EXPORT void env(real wet, real wind, real cross, real storm) { E = {sat(wet), clamp(wind, -16, 16), clamp(cross, -16, 16), storm}; }
 EXPORT void tune(int i, real v) { reinterpret_cast<real*>(&T)[i] = v; }               // chỉ dùng khi cân bằng
 EXPORT int reset(u32 seed) {
   resetWorld(seed); real* p = outS; for (auto& g : W.g) { *p++ = g.d; *p++ = g.w; }
   for (int i = 0; i < W.no; i++) { auto& o = W.o[i]; *p++ = o.puddle; *p++ = o.s; *p++ = o.d; *p++ = o.w; *p++ = o.len; } return W.no;
 }
 EXPORT void go() { if (W.running) return; W.running = 1; for (auto& h : W.h) h.state = RACING; }
-EXPORT void step(real steer, int burst, int tap, int jump) { tick({clamp(steer, -1, 1), burst != 0, tap != 0, jump != 0}); }
+EXPORT void step() { tick(); }
 EXPORT void publish(real a) {
-  int alive = 0;
-  for (int i = 0; i < N; i++) { Horse& h = W.h[i]; real* o = outH + i * COLS; if (h.state != OUT) alive++; real st = mix(h.p[5], h.stride, a);
+  real last = 1e9; int lead = 0;
+  for (int i = 0; i < N; i++) { Horse& h = W.h[i]; real* o = outH + i * COLS; real st = mix(h.p[5], h.stride, a); last = mn(last, h.s); if (h.s > W.h[lead].s) lead = i;
     o[0] = mix(h.p[0], h.s, a); o[1] = mix(h.p[1], h.d, a); o[2] = mix(h.p[2], h.h, a); o[3] = mix(h.p[3], h.v, a); o[4] = mix(h.p[4], h.vd, a); o[5] = st - flr(st); o[6] = st; o[7] = gaitOf(o[3]);
-    o[8] = h.state; o[9] = h.ember; o[10] = h.combo; o[11] = h.draft; o[12] = h.stum; o[13] = h.rank; o[14] = h.place; o[15] = h.burst; o[16] = h.gusting; o[17] = h.air < 0 ? 0 : h.air / AIR; o[18] = h.finT; o[19] = h.persona; }
-  Horse& p = W.h[0]; real B = mix(p.p[5], p.stride, a) / 2; int g = p.gates;
-  outG[0] = W.running ? mx(0, W.time - DT * (1 - a)) : 0; outG[1] = B - flr(B); outG[2] = beatPeriod(p.v); outG[3] = mix(W.stormP, W.storm, a); outG[4] = g; outG[5] = alive;
-  outG[6] = g < 4 ? W.passed[g] : W.passed[3]; outG[7] = p.state >= OUT; int racing = 0; for (auto& h : W.h) racing += h.state <= RACING; outG[8] = racing == 0; outG[9] = p.state == RACING && p.v >= 5; outG[10] = p.lock;
+    o[8] = h.state; o[9] = h.stam; o[10] = h.eff; o[11] = h.draft; o[12] = h.stum; o[13] = h.rank; o[14] = h.place; o[15] = h.burst; o[16] = h.gusting; o[17] = h.air < 0 ? 0 : h.air / AIR; o[18] = h.finT; o[19] = h.persona; o[20] = h.mud; o[21] = h.slip; }
+  outG[0] = W.running ? mx(0, W.time - DT * (1 - a)) : 0; outG[1] = mix(W.stormP, W.storm, a); outG[2] = W.finished; outG[3] = W.finished == N; outG[4] = last; outG[5] = lead;
 }

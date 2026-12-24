@@ -284,7 +284,7 @@ export async function create(ctx) {
     U.uStorm.value = s; U.uWet.value = mood.wet; ctx.exposure = mood.exposure;
     const I = lerp(11.5, 8.2, s) * mood.sun; const low = clamp01((14 - mood.sunElevation) / 12); col.setRGB(1, lerp(.76, .60, low), lerp(.50, .30, low)); sun.color.copy(col); sun.intensity = I; const sc = U.uSunColor.value; sc.isColor ? sc.setRGB(col.r * I, col.g * I, col.b * I) : sc.set(col.r * I, col.g * I, col.b * I);
     const f = U.uFlash.value; hemi.intensity = .25 + f * .7; hemi.color.setRGB(lerp(.35, .7, f), lerp(.48, .82, f), lerp(.62, 1, f)); scene.environmentIntensity = lerp(1, .9, s) * (1 + f * .3);
-    fogP[0] = sunDir.x; fogP[1] = sunDir.y; fogP[2] = sunDir.z; fogP[3] = 1; put(4, SUNIN[0], SUNIN[1], s, .55 + .45 * mood.sun); fogP[7] = api.fog.density * (1 + .9 * s); put(8, HAZE[0], HAZE[1], s); fogP[11] = api.fog.falloff;
+    fogP[0] = sunDir.x; fogP[1] = sunDir.y; fogP[2] = sunDir.z; fogP[3] = 1; put(4, SUNIN[0], SUNIN[1], s, .08 + .92 * mood.sun); fogP[7] = api.fog.density * (1 + .9 * s); put(8, HAZE[0], HAZE[1], s); fogP[11] = api.fog.falloff;
     put(12, STORM[0], STORM[1], s, 1); fogP[12] += f * .016; fogP[13] += f * .021; fogP[14] += f * .03; fogP[15] = lerp(.35, 1, sm(0, .6, s)); 
     loc.uZen.value.lerpColors(ZEN[0], ZEN[1], s); loc.uMid.value.lerpColors(MID[0], MID[1], s); loc.uK.value = lerp(3.1, 1, Math.pow(s, .8)); loc.uBreak.value = brk;
     scene.fog.color.setRGB(fogP[8], fogP[9], fogP[10]); scene.fog.density = fogP[7];

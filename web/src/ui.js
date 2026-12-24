@@ -1,24 +1,9 @@
-// Giao diện + điều khiển VÓ BÃO: DOM/SVG thuần. Xem createUI ở cuối phần đầu để biết API.
+// Giao diện VÓ BÃO: DOM/SVG thuần. Người chơi là khán giả: chọn ngựa để theo, góc máy, thời tiết, tốc độ, đồ trang trí.
 import css from './ui.css';
 import dl from '../public/fonts/bigsh-700-l.woff2'; import dv from '../public/fonts/bigsh-700-v.woff2';
 import t5l from '../public/fonts/barlow-500-l.woff2'; import t5v from '../public/fonts/barlow-500-v.woff2';
 import t7l from '../public/fonts/barlow-700-l.woff2'; import t7v from '../public/fonts/barlow-700-v.woff2';
-import { GATES, GATE_PASS, LENGTH } from './course.js';
-
-/** 12 ngựa; phần tử 0 là người chơi. color = áo nài, color2 = số/viền. */
-export const ROSTER = [
-  { name: 'Hạt Dẻ', num: 12, color: '#f26b1d', color2: '#1d0f06' },
-  { name: 'Sấm Rền', num: 1, color: '#5d2f91', color2: '#f4dc5a' },
-  { name: 'Mây Đen', num: 2, color: '#1b1c21', color2: '#ece7dc' },
-  { name: 'Gió Bấc', num: 3, color: '#46a9dc', color2: '#0c2030' },
-  { name: 'Lửa Rừng', num: 4, color: '#c3131d', color2: '#ffffff' },
-  { name: 'Bạch Vân', num: 5, color: '#f5f2ea', color2: '#1f3f94' },
-  { name: 'Đá Núi', num: 6, color: '#7d8389', color2: '#121315' },
-  { name: 'Trăng Khuyết', num: 7, color: '#17317d', color2: '#f6c936' },
-  { name: 'Sương Muối', num: 8, color: '#95dfca', color2: '#0b3a33' },
-  { name: 'Cát Cháy', num: 9, color: '#f3c41c', color2: '#241b05' },
-  { name: 'Sóng Ngầm', num: 10, color: '#0f6d3d', color2: '#ecf5df' },
-  { name: 'Tia Chớp', num: 11, color: '#de3f8c', color2: '#ffffff' }];
+import { GATES, LENGTH } from './course.js';
 
 const VN = 'U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB';
 const face = (f, w, u, v) => `@font-face{font-family:"${f}";font-weight:${w};font-display:block;src:url(${u}) format("woff2")${v ? ';unicode-range:' + VN : ''}}`;
@@ -42,290 +27,129 @@ export const LOGO = `<svg class="vb-logo" viewBox="0 -88 660 296" fill="currentC
 const SPK = S('0 0 24 24', '<path d="M2 9H7L13 4V20L7 15H2Z"/><g class="on1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M16.5 8.5C18.4 10.5 18.4 13.5 16.5 15.5M19.3 5.8C22.8 9.4 22.8 14.6 19.3 18.2"/></g><path class="off" d="M16 8.6L17.3 7.4L23 14.8L21.7 16Z"/>');
 const PLAY = S('0 0 16 18', '<path d="M1 0L16 9L1 18Z"/>');
 const PAUSE = S('0 0 20 22', '<path d="M2 1H7V21H2ZM13 1H18V21H13Z"/>');
-const JUMPI = S('0 0 40 32', '<path d="M20 2L36 18L31 22L20 11L9 22L4 18Z"/><path d="M3 28H37V31H3Z"/>');
 const DRAFTI = S('0 0 28 18', '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 5C8 1 13 8 26 3M1 11C8 7 13 14 21 9.500M6 16.500C10 14 13 18 18 16"/></g>');
 const GUSTI = S('0 0 28 18', '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 6H16C21 6 21 .8 17.300 1C15.500 1.200 15 2.600 15.500 3.600M1 11H23C28 11 27.500 17 23.500 16.700C21.600 16.500 21 15 21.600 14M1 16H12"/></g>');
 const TOWER = S('0 0 24 40', `<g transform="translate(5 0) scale(.35)"><path d="${FLAME}"/></g><path fill="#efe6d6" d="M4 21H20L18 25H17L19 40H5L7 25H6Z"/>`);
 const TUSK = 'M16 0C8 5 15 9 7 13C15 16 6 21 12 24L0 24L0 0Z';
+const SKYI = S('0 0 24 24', '<circle cx="8" cy="8" r="3.6"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M8 1.200V2.200M1.200 8H2.200M3.200 3.200L3.900 3.900M12.800 3.200L12.100 3.900M3.200 12.800L3.900 12.100"/><path d="M9 20C5.500 20 5 15.500 8.500 15.200C9 11.500 14.500 11 15.800 14.400C20.500 13.600 21.500 20 17.500 20Z"/>');
 const go = (label, cls) => `<button class="vb-go ${cls}">${HOOF}<span>${label}</span></button>`;
 const settings = `<button class="vb-snd" data-a="mute">${SPK}<span>Âm thanh</span></button><div class="vb-q"><i>Hình ảnh</i><button data-q="auto">Tự động</button><button data-q="0">Thấp</button><button data-q="1">Vừa</button><button data-q="2">Cao</button></div>`;
-const PIC_STEER = `<svg viewBox="0 0 120 84" fill="none" stroke="#efe6d6" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"><path opacity=".4" d="M30 82L48 4M90 82L72 4"/><path stroke="#ff8a3c" d="M22 46H4M10 39L3 46L10 53M98 46H116M110 39L117 46L110 53"/><path fill="#efe6d6" stroke="none" d="M60 28C66 28 68 34 67 41L70 58C70 66 66 72 60 72C54 72 50 66 50 58L53 41C52 34 54 28 60 28Z"/></svg>`;
-const PIC_BEAT = `<svg viewBox="0 0 120 84" fill="none"><circle cx="60" cy="42" r="26" stroke="#efe6d6" stroke-width="2.600"/><circle cx="60" cy="42" r="39" stroke="#ff8a3c" stroke-width="2.600"/><path stroke="#ff8a3c" stroke-width="2.600" stroke-linecap="round" d="M9 42H15M105 42H111"/><g transform="translate(47 28.500) scale(.26)" fill="#efe6d6"><path fill-rule="evenodd" d="${SHOE}"/></g></svg>`;
-const PIC_BURST = `<svg viewBox="0 0 120 84"><g transform="translate(31 0) scale(.84)" color="#efe6d6">${LANTERN.replace('<svg', '<svg width="62" height="100"')}</g><g transform="translate(45 34) scale(.57)" fill="#ff8a3c"><path d="${FLAME}"/></g><path stroke="#ff8a3c" stroke-width="2.600" stroke-linecap="round" d="M4 40H20M10 52H22M2 64H18"/></svg>`;
+const seg = (key, name, list) => `<div class="vb-seg"><i>${name}</i><div>${list.map(([v, n]) => `<button data-k="${key}" data-v="${v}">${n}</button>`).join('')}</div></div>`;
+export const RATES = [['0', 'Dừng'], ['0.25', '¼×'], ['1', '1×'], ['2', '2×'], ['4', '4×']];
 
-const HTML = `
-<div class="vb-vig" data-r="vig"></div><div class="vb-fls" data-r="fls"></div>
+const page = (o) => `
+<div class="vb-fls" data-r="fls"></div>
 <section class="vb-s vb-hud" data-r="hud">
-  <ol class="vb-ord" data-r="ord"></ol>
-  <div class="vb-top" data-r="top">
-    <div class="vb-strip" data-r="strip"><div class="cl"><div class="sw" data-r="sw">${S('0 0 16 24', `<path d="${TUSK}"/>`, 'preserveAspectRatio="none"')}</div></div><div class="ln"></div>
-      ${[0, 1, 2].map((i) => `<div class="g" data-g="${i}" style="left:${GATES[i] / LENGTH * 100}%"><i>${GATES[i]}</i></div>`).join('')}<div class="fin">${TOWER}</div><div data-r="ticks"></div></div>
-    <p class="vb-sl"><b class="a" data-r="slots"></b><span class="d vb-n" data-r="dist"></span><span class="w">Bạn đang dưới vạch</span></p>
-    <p class="vb-gap vb-n" data-r="gap"></p>
+  <div class="vb-ord" data-r="ord"></div>
+  <div class="vb-top"><div class="vb-strip" data-r="strip"><div class="cl"><div class="sw" data-r="sw">${S('0 0 16 24', `<path d="${TUSK}"/>`, 'preserveAspectRatio="none"')}</div></div><div class="ln"></div>
+    ${[0, 1, 2].map((i) => `<div class="g" data-g="${i}" style="left:${GATES[i] / LENGTH * 100}%"><i>${GATES[i]} m</i></div>`).join('')}<div class="fin">${TOWER}</div><div data-r="ticks"></div></div></div>
+  <div class="vb-rk"><div class="a"><b class="vb-d vb-n" data-r="time">0:00</b></div><div class="tm vb-n" data-r="dist"></div></div>
+  <button class="vb-pb" data-a="menu" aria-label="Mở menu">${PAUSE}</button>
+  <div class="vb-card" data-r="card">
+    <div class="hd"><button data-a="prev" aria-label="Con phía trước">‹</button><span class="c" data-r="cc"></span><span><b data-r="cn"></b><i data-r="cp"></i></span><button data-a="next" aria-label="Con phía sau">›</button></div>
+    <div class="sp"><b class="vb-d vb-n" data-r="spd">0</b><span>km/h</span><em class="vb-n" data-r="rank"></em></div>
+    <dl class="vb-n"><div><dt>Sức bền</dt><dd><u><s data-r="bs"></s></u></dd></div><div><dt>Gắng sức</dt><dd><u><s data-r="be"></s></u></dd></div><div><dt>Bùn bám</dt><dd><u class="m"><s data-r="bm"></s></u></dd></div>
+      <div><dt>Gió</dt><dd data-r="wi"></dd></div><div><dt>Dốc</dt><dd data-r="sl"></dd></div></dl>
+    <div class="chips"><span data-r="xd">${DRAFTI}Núp gió</span><span data-r="xg">${GUSTI}Gió đẩy</span><span data-r="xb">Nước rút</span><span data-r="xs">Trượt chân</span></div>
   </div>
-  <div class="vb-rk" data-r="rk"><div class="a"><b class="vb-d vb-n" data-r="place">1</b><span data-r="of">/ 12</span></div><div class="tm vb-n" data-r="time">0:00</div></div>
-  <button class="vb-pb" data-a="pause" aria-label="Tạm dừng">${PAUSE}</button>
-  <div class="vb-chips"><div class="vb-ch" data-r="cg">${GUSTI}<span>Gió đẩy</span></div><div class="vb-ch" data-r="cd">${DRAFTI}<span>Núp gió</span></div></div>
-  <div class="vb-lan" data-r="lan"><div class="gw" data-r="gw"></div><div class="gl"><div class="lv" data-r="lv"></div></div><div class="fm" data-r="fm" style="color:#ff8a3c">${flame('#ffd9a0')}</div><div class="bd">${LANTERN}</div></div>
-  <div class="vb-ring" data-r="ring"><div class="cr" data-r="cr"></div><div class="bg"></div><div class="hot" data-r="hot"></div><div class="hf" data-r="hf">${HOOF}</div><div class="fl" data-r="rf"></div></div>
-  <button class="vb-jmp" data-r="jmp" tabindex="-1" aria-label="Nhảy">${JUMPI}</button>
-  <div class="vb-cmb vb-n" data-r="cmb"></div>
-  <div class="vb-spd"><b class="vb-d vb-n" data-r="spd">0</b><span>km/h</span></div>
-  <div class="vb-fb" data-r="fb"></div><p class="vb-hint" data-r="hint"></p>
-  <div class="vb-stk" data-r="stk"><i></i><b data-r="knob"></b></div>
+  <div class="vb-env" data-r="env">${seg('weather', 'Thời tiết', o.weathers)}${seg('wind', 'Gió', o.winds)}${seg('hour', 'Giờ', o.hours)}</div>
+  <div class="vb-ctl"><button class="vb-sky" data-a="env">${SKYI}<span>Thời tiết</span></button>${seg('view', 'Góc máy', o.views)}${seg('rate', 'Tốc độ', RATES)}</div>
 </section>
 <div class="vb-cap" data-r="cap"><div class="gt l"></div><div class="gt r"></div><div class="c1 vb-d" data-r="c1"></div><div class="c2" data-r="c2"></div></div>
 <div class="vb-count vb-d" data-r="count"></div>
-<section class="vb-s vb-title" data-r="title"><div class="main"><h1>${LOGO}</h1><p class="tag">Chiều nay bão về. Hãy mang ngọn lửa tới Đài trước khi mặt trời tắt.</p><div class="row">${go('Vào đường đua', 'js-go')}<button class="vb-alt" data-a="intro">${PLAY}<span>Xem intro</span></button></div></div><div class="vb-set">${settings}</div></section>
-<section class="vb-s vb-how" data-r="how"><div class="in"><h2 class="vb-d">Ba điều cần nhớ</h2><ol>
-  <li><div class="pic">${PIC_STEER}</div><b>Lái</b><p><span class="kb">Nhấn <span class="vb-key">A</span> <span class="vb-key">D</span> hoặc phím mũi tên.</span><span class="vb-tch">Kéo ngón trái sang hai bên.</span></p></li>
-  <li><div class="pic">${PIC_BEAT}</div><b>Giữ nhịp vó</b><p><span class="kb">Nhấn <span class="vb-key">Space</span></span><span class="vb-tch">Chạm nút móng</span> đúng lúc vòng cam khép lại.</p></li>
-  <li><div class="pic">${PIC_BURST}</div><b>Bứt tốc</b><p><span class="kb">Giữ <span class="vb-key">Shift</span>.</span><span class="vb-tch">Giữ ngón trên cây đèn.</span> Lửa vơi dần, núp sau ngựa khác để hồi lại.</p></li></ol>
-  <div class="foot">${go('Bắt đầu', 'js-how')}</div></div></section>
-<section class="vb-s vb-pause" data-r="pause"><div class="in"><h2 class="vb-d">Tạm dừng</h2><div>${go('Chạy tiếp', 'js-res')}<button class="vb-alt" data-a="restart"><span>Chạy lại từ đầu</span></button><button class="vb-alt" data-a="title"><span>Về màn hình chính</span></button></div></div><div class="vb-set">${settings}</div></section>
-<section class="vb-s vb-res" data-r="res"><div class="in"><h1 class="vb-d" data-r="rh"></h1><p class="sy" data-r="rs"></p><dl class="vb-n"><div><dt data-r="rtl">Thời gian</dt><dd><em data-r="rec"></em><span data-r="rt"></span></dd></div><div><dt>Kỷ lục của bạn</dt><dd data-r="rb"></dd></div><div><dt>Lửa còn lại</dt><dd data-r="re"></dd></div><div><dt>Chuỗi nhịp dài nhất</dt><dd data-r="rc"></dd></div></dl><div class="row">${go('Chạy lại', 'js-again')}<button class="vb-alt" data-a="title"><span>Về màn hình chính</span></button></div></div><ol class="vb-tbl vb-n" data-r="tbl"></ol></section>
+<section class="vb-s vb-title" data-r="title"><div class="main"><h1>${LOGO}</h1><p class="tag">Mười hai con ngựa tự do, hai nghìn mét, một cơn giông sau lưng.</p><div class="vb-pre">${seg('weather', 'Thời tiết', o.weathers)}${seg('wind', 'Gió', o.winds)}${seg('hour', 'Giờ', o.hours)}</div><div class="row">${go('Xem đua', 'js-go')}<button class="vb-alt" data-a="stable"><span>Trang trí ngựa</span></button><button class="vb-alt" data-a="intro">${PLAY}<span>Xem intro</span></button></div></div><div class="vb-set">${settings}</div></section>
+<section class="vb-s vb-stb" data-r="stb"><div class="vb-pick" data-r="pick"></div><div class="vb-name"><h2 class="vb-d" data-r="sn"></h2><p data-r="sd"></p></div>
+  <div class="vb-wear"><div class="gs" data-r="wear">${o.catalog.map(([k, n, l]) => seg('w-' + k, n, l.map((x, i) => [i, x]))).join('')}<div class="vb-seg"><i>Màu đội</i><div class="sws" data-r="sws"></div></div></div><div class="row">${go('Vào đua', 'js-stb')}<button class="vb-alt" data-a="random"><span>Ngẫu nhiên</span></button><button class="vb-alt" data-a="plain"><span>Bộ gốc</span></button><button class="vb-alt" data-a="title"><span>Quay lại</span></button></div></div></section>
+<section class="vb-s vb-pause" data-r="pause"><div class="in"><h2 class="vb-d">Tạm dừng</h2><div>${go('Xem tiếp', 'js-res')}<button class="vb-alt" data-a="restart"><span>Đua lại từ đầu</span></button><button class="vb-alt" data-a="stable"><span>Trang trí ngựa</span></button><button class="vb-alt" data-a="title"><span>Về màn hình chính</span></button></div></div><div class="vb-set">${settings}</div></section>
+<section class="vb-s vb-res" data-r="res"><div class="in"><h1 class="vb-d" data-r="rh"></h1><p class="sy" data-r="rs"></p><div class="row">${go('Cuộc đua mới', 'js-again')}<button class="vb-alt" data-a="stable"><span>Trang trí ngựa</span></button><button class="vb-alt" data-a="title"><span>Về màn hình chính</span></button></div></div><ol class="vb-tbl vb-n" data-r="tbl"></ol></section>
 <section class="vb-s vb-intro" data-r="intro"><button class="vb-alt vb-skip" data-a="skip"><span>Bỏ qua intro</span></button></section>
 <section class="vb-s vb-load" data-r="load"><div class="in"><div class="mk">${HOOF}</div><div class="bar"><div class="fill" data-r="lf"></div><div class="hd" data-r="lh">${flame()}</div></div><p class="st" data-r="ls"></p><p class="tx" data-r="lt"></p></div></section>`;
 
-const STORY = ['Mỗi năm một lần, cơn Bão Già quay về nuốt thung lũng.', 'Mười hai kỵ sĩ nhận lửa từ chuồng ngựa dưới chân núi.', 'Hai nghìn mét. Chỉ ngọn lửa tới kịp mới giữ được mặt trời.', 'Bạn cưỡi Hạt Dẻ, con ngựa nhỏ không ai đặt cược.'];
-const END = {
-  1: ['Lửa đã về Đài', 'Con ngựa không ai đặt cược thắp sáng Đài Lửa. Bão tan trên triền núi, và sáng mai mặt trời vẫn mọc.'],
-  2: ['Về nhì', 'Đài Lửa đã cháy trước khi bạn tới một nhịp vó. Hạt Dẻ thở dốc, mắt vẫn nhìn lên đỉnh tháp.'],
-  3: ['Về ba', 'Bạn ra khỏi cơn bão với đốm lửa còn đỏ. Cả thung lũng bắt đầu hỏi tên con ngựa nâu nhỏ ấy.'],
-  g1: ['Dừng ở cổng 1', 'Sét đóng cổng ngay trước mũi Hạt Dẻ. Mưa dập tắt cây đèn, nhưng đường về chuồng vẫn còn đó.'],
-  g2: ['Dừng ở cổng 2', 'Bão bắt kịp bạn bên kia cầu gỗ. Sáu ngọn lửa đi tiếp, và bạn dõi theo cho tới khi chúng khuất hẳn.'],
-  g3: ['Dừng ở cổng 3', 'Đài Lửa đã ở trong tầm mắt. Chỉ thiếu vài nhịp vó nữa thôi.'],
-  out: ['Bão đã bắt kịp', 'Mưa dập tắt cây đèn. Hạt Dẻ chậm lại, lắc bờm, rồi quay đầu tìm đường về.'],
-  far: ['Đã tới đích', 'Bạn mang được lửa ra khỏi cơn bão.'] };
-const fmt = (t) => { const c = Math.round(t * 100), m = Math.floor(c / 6000), s = Math.floor(c / 100) % 60; return `${m}:${s < 10 ? '0' : ''}${s},${String(c % 100).padStart(2, '0')}`; };
-const store = { get(k, d) { try { return localStorage.getItem('vobao.' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('vobao.' + k, v); } catch { /* chế độ riêng tư */ } } };
+const STORY = ['Mỗi năm một chiều, cơn giông già trở về thung lũng.', 'Mười hai con ngựa được thả khỏi chuồng, không yên cương, không người cưỡi.', 'Chúng tự tìm đường, tự giữ sức, tự chọn lúc bứt lên.', 'Bạn chỉ việc chọn chỗ đứng xem.'];
+const fmt = (t, d = 2) => { const c = Math.round(t * 100), m = Math.floor(c / 6000), s = Math.floor(c / 100) % 60; return `${m}:${s < 10 ? '0' : ''}${s}${d ? ',' + String(c % 100).padStart(2, '0') : ''}`; };
+const num = (x, n = 1) => x.toFixed(n).replace('.', ',');
+export const store = { get(k, d) { try { return localStorage.getItem('vobao.' + k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('vobao.' + k, v); } catch { /* chế độ riêng tư */ } } };
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 /**
- * handlers: {start, restart, intro, skipIntro, resume, pause, quality('auto'|0|1|2), mute(bool), title, tick('hover'|'press')} (đều tùy chọn).
- * Trả về {input, consume, settings, loading, title, intro, countdown, startRace, update, event, results, hideAll, caption, hint, mode}.
+ * opts: {roster, weathers, winds, hours, views, catalog, swatches} — danh sách [giá trị, tên] cho các nút chọn.
+ * on: {start, restart, title, stable, intro, skipIntro, pause, resume, mute(b), quality(q), tick(kind), pick(key, value), follow(i), drag(dx, dy), zoom(k), random, plain, swatch(i)}
  */
-export function createUI(handlers = {}) {
+export function createUI(opts, on = {}) {
   const root = document.getElementById('ui') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'ui' }));
-  const style = document.createElement('style'); style.textContent = FONTS + css; document.head.appendChild(style);
-  root.innerHTML = HTML;
-  const R = {}; for (const e of root.querySelectorAll('[data-r]')) R[e.dataset.r] = e;
-  const gateEls = [...root.querySelectorAll('[data-g]')];
-  const call = (k, a) => handlers[k] && handlers[k](a);
-  const txt = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
-  const cls = (e, c, on) => { const k = '_' + c; if (e[k] !== on) { e[k] = on; e.classList.toggle(c, on); } };
-  const op = (e, v) => { v = Math.round(v * 50) / 50; if (e._o !== v) { e._o = v; e.style.opacity = v; } };
-  const SCR = ['load', 'title', 'how', 'hud', 'pause', 'res', 'intro'];
-  const show = (...on) => { for (const k of SCR) cls(R[k], 'on', on.includes(k)); };
-  let mode = 'none', touch = matchMedia('(pointer:coarse)').matches, port = false, short = false, few = false, W = 1, rem = 16;
+  const style = document.createElement('style'); style.textContent = FONTS + css; document.head.appendChild(style); root.innerHTML = page(opts);
+  const R = {}; for (const e of root.querySelectorAll('[data-r]')) R[e.dataset.r] = e; const gates = [...root.querySelectorAll('[data-g]')], H = opts.roster;
+  const call = (k, ...a) => on[k] && on[k](...a), txt = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } }, cls = (e, c, b) => { b = !!b; const k = '_' + c; if (e[k] !== b) { e[k] = b; e.classList.toggle(c, b); } }, bar = (e, v) => { v = Math.round(clamp(v, 0, 1) * 100) / 100; if (e._b !== v) { e._b = v; e.style.transform = `scaleX(${v})`; } };
+  const SCR = ['load', 'title', 'hud', 'stb', 'pause', 'res', 'intro'], show = (k) => { for (const s of SCR) cls(R[s], 'on', s === k); };
+  const ink = (c) => { const n = parseInt(c.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 120 ? '#140d08' : '#fff'; };
+  const chip = (h) => `<span class="c" style="background:linear-gradient(0deg,${h.color2} 0 .14rem,${h.color} .14rem);color:${ink(h.color)}">${h.num}</span>`;
+  let mode = 'none', few = false, rem = 16, W = 1, swX = -1, slow = 0, order = H.map((_, i) => i), cur = 0, envOpen = false, lock = 0;
 
-  /* ---- kích thước ---- */
-  const layout = () => {
-    const w = innerWidth, h = innerHeight; port = h > w; short = !port && h < 520; few = port || short;
-    cls(root, 'port', port); cls(root, 'short', short); cls(root, 'few', few); cls(root, 'touch', touch);
-    W = R.strip.clientWidth || 1; rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; for (const t of ticks) t.x = -1; swX = -1; slotDirty = true;
-  };
-  const setTouch = (b) => { if (touch !== b) { touch = b; layout(); } };
+  R.ord.innerHTML = H.map((h, i) => `<button class="vb-r" data-h="${i}"><span class="p vb-n"></span>${chip(h)}<span class="n">${h.name}</span><span class="g vb-n"></span></button>`).join('');
+  const rows = [...R.ord.children].map((e) => ({ e, p: e.children[0], g: e.children[3], y: -1 }));
+  R.ticks.innerHTML = H.map((h) => `<div class="t" style="background:${h.color}"></div>`).join(''); const ticks = [...R.ticks.children].map((e) => ({ e, x: -1 }));
+  R.pick.innerHTML = H.map((h, i) => `<button data-h="${i}">${chip(h)}<span>${h.name}</span></button>`).join(''); const picks = [...R.pick.children];
+  R.sws.innerHTML = opts.swatches.map((c, i) => `<button data-w="${i}" aria-label="Màu ${i + 1}" style="background:linear-gradient(135deg,${c[0]} 50%,${c[1]} 50%)"></button>`).join(''); const sws = [...R.sws.children];
 
-  /* ---- cài đặt ---- */
-  const settings = { mute: store.get('mute', '0') === '1', quality: store.get('quality', 'auto') }; if (settings.quality !== 'auto') settings.quality = +settings.quality;
-  const paintSet = () => { for (const b of root.querySelectorAll('.vb-snd')) { b.classList.toggle('m', settings.mute); b.setAttribute('aria-pressed', !settings.mute); b.setAttribute('aria-label', settings.mute ? 'Bật âm thanh' : 'Tắt âm thanh'); } for (const b of root.querySelectorAll('[data-q]')) { const a = b.dataset.q === String(settings.quality); b.classList.toggle('a', a); b.setAttribute('aria-pressed', a); } };
+  const layout = () => { const w = innerWidth, h = innerHeight, port = h > w, short = !port && h < 520; few = port || short; cls(root, 'port', port); cls(root, 'short', short); cls(root, 'few', few); W = R.strip.clientWidth || 1; rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; for (const t of ticks) t.x = -1; for (const r of rows) r.y = -1; swX = -1; slow = 0; };
+  const set = { mute: store.get('mute', '0') === '1', quality: store.get('quality', 'auto') }; if (set.quality !== 'auto') set.quality = +set.quality;
+  const paint = () => { for (const b of root.querySelectorAll('.vb-snd')) { b.classList.toggle('m', set.mute); b.setAttribute('aria-pressed', !set.mute); } for (const b of root.querySelectorAll('[data-q]')) { const a = b.dataset.q === String(set.quality); b.classList.toggle('a', a); b.setAttribute('aria-pressed', a); } };
+  /** Tô nút đang chọn của một nhóm. */
+  const mark = (key, v) => { for (const b of root.querySelectorAll(`[data-k="${key}"]`)) { const a = b.dataset.v === String(v); b.classList.toggle('a', a); b.setAttribute('aria-pressed', a); } };
+  const env = (b) => { envOpen = b; cls(R.env, 'on', b); };
 
-  /* ---- hành động ---- */
-  const begin = () => { if (mode === 'title' && store.get('how', '0') !== '1') { mode = 'how'; show('how'); return; } if (mode === 'how') { store.set('how', '1'); firstRace = true; } mode = 'wait'; show(); call('start'); };
-  const pause = () => { if (mode !== 'race' && mode !== 'count') return; back = mode; mode = 'pause'; release(); show('pause'); call('pause'); };
-  const resume = () => { if (mode !== 'pause') return; mode = back; show('hud'); call('resume'); };
-  const restart = () => { mode = 'wait'; release(); show(); call('restart'); };
-  const toTitle = () => { mode = 'wait'; release(); call('title'); if (mode === 'wait') ui.title(); };
-  const skip = () => { if (mode === 'intro') { mode = 'none'; show(); call('skipIntro'); } };
-  const primary = () => { if (mode === 'title' || mode === 'how') begin(); else if (mode === 'pause') resume(); else if (mode === 'res' && canAgain) restart(); else if (mode === 'intro') skip(); };
-  const ACT = { mute() { settings.mute = !settings.mute; store.set('mute', settings.mute ? 1 : 0); paintSet(); call('mute', settings.mute); }, intro() { call('intro'); }, pause, restart, title: toTitle, skip };
-  let back = 'race', firstRace = false, canAgain = true, resAt = 0;
-  // chạm: xử lý ngay ở pointerup (Chrome có thể nuốt click ngay sau một cú vuốt), rồi bỏ qua click đi kèm
-  let dnB = null, eat = -1e9;
-  root.addEventListener('pointerdown', (e) => { dnB = e.pointerType === 'touch' ? e.target.closest('button') : null; });
-  root.addEventListener('pointerup', (e) => { const b = dnB; dnB = null; if (!b || b === R.jmp || e.pointerType !== 'touch') return; const q = b.getBoundingClientRect(); if (e.clientX < q.left || e.clientX > q.right || e.clientY < q.top || e.clientY > q.bottom) return; eat = e.timeStamp; act(b); });
-  root.addEventListener('click', (e) => { if (e.timeStamp - eat < 600) return; const b = e.target.closest('button'); if (b) act(b); });
-  const act = ((b) => {
-    if (b !== R.jmp) call('tick', 'press');
-    if (b.dataset.q) { settings.quality = b.dataset.q === 'auto' ? 'auto' : +b.dataset.q; store.set('quality', settings.quality); paintSet(); call('quality', settings.quality); return; }
-    if (b.dataset.a) { ACT[b.dataset.a](); b.blur(); return; } if (b.classList.contains('vb-go')) { primary(); b.blur(); }
+  const menu = () => { if (mode !== 'race') return; mode = 'pause'; show('pause'); call('pause'); }, resume = () => { if (mode !== 'pause') return; mode = 'race'; show('hud'); call('resume'); };
+  const ACT = { mute() { set.mute = !set.mute; store.set('mute', set.mute ? 1 : 0); paint(); call('mute', set.mute); }, menu, env() { env(!envOpen); }, intro() { call('intro'); }, skip() { if (mode === 'intro') call('skipIntro'); }, restart() { call('restart'); }, title() { call('title'); }, stable() { call('stable'); }, random() { call('random'); }, plain() { call('plain'); },
+    prev() { step(-1); }, next() { step(1); } };
+  const step = (k) => call('follow', order[(order.indexOf(cur) + k + 12) % 12]);
+  const primary = () => { if (performance.now() < lock) return; if (mode === 'title' || mode === 'stable') call('start'); else if (mode === 'pause') resume(); else if (mode === 'res') call('restart'); else if (mode === 'intro') call('skipIntro'); };
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; call('tick', 'press'); const d = b.dataset; if (e.detail) b.blur();
+    if (d.q) { set.quality = d.q === 'auto' ? 'auto' : +d.q; store.set('quality', set.quality); paint(); call('quality', set.quality); } else if (d.k) call('pick', d.k, d.v); else if (d.h) call('follow', +d.h); else if (d.w) call('swatch', +d.w); else if (d.a) ACT[d.a](); else primary();
   });
-  root.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse' && e.target.closest('button') && !e.target.closest('button').contains(e.relatedTarget)) call('tick', 'hover'); });
-
-  /* ---- điều khiển ---- */
-  const input = { steer: 0, burst: false, tap: false, jump: false };
-  const held = { l: 0, r: 0, b: 0 }; let tSteer = 0, tBurst = false, gSteer = 0, gBurst = false;
-  const mix = () => { input.steer = clamp(held.r - held.l + tSteer + gSteer, -1, 1); input.burst = !!held.b || tBurst || gBurst; };
-  const release = () => { held.l = held.r = held.b = 0; tSteer = gSteer = 0; tBurst = gBurst = false; for (const p of ptr) p.id = -1; cls(R.stk, 'on', false); cls(R.lan, 'dn', false); input.tap = input.jump = false; mix(); };
-  const racing = () => mode === 'race' || mode === 'count';
-  const tap = () => { if (racing()) { input.tap = true; pop(R.hf, [{ transform: 'scale(.84)' }, { transform: 'none' }], 160); } };
-  const jump = () => { if (racing()) input.jump = true; };
-  const K = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'b', ShiftRight: 'b' };
+  root.addEventListener('pointerover', (e) => { const b = e.pointerType === 'mouse' && e.target.closest('button'); if (b && !b.contains(e.relatedTarget)) call('tick', 'hover'); });
+  // kéo để xoay máy, lăn hoặc chụm để lại gần
+  const P = new Map(); let pinch = 0; const look = () => mode === 'race' || mode === 'stable';
+  addEventListener('pointerdown', (e) => { if (!look() || e.target.closest?.('button,.vb-wear,.vb-pick,.vb-env')) return; P.set(e.pointerId, [e.clientX, e.clientY]); if (envOpen) env(false); pinch = 0; });
+  addEventListener('pointermove', (e) => { const p = P.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) call('zoom', pinch / d); pinch = d; } else if (P.size === 1) call('drag', dx, dy); });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { P.delete(e.pointerId); pinch = 0; });
+  addEventListener('wheel', (e) => { if (look() && !e.target.closest?.('.vb-wear,.vb-pick')) call('zoom', Math.exp(clamp(e.deltaY, -120, 120) * .0016)); }, { passive: true });
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code; setTouch(false);
-    if (racing() && (K[c] || c === 'Space' || c.startsWith('Arrow'))) e.preventDefault();
-    if (K[c]) { held[K[c]] = 1; mix(); return; } if (e.repeat) return;
-    if (c === 'Space') { if (racing()) tap(); else if (mode === 'intro') skip(); return; }
-    if (c === 'KeyW' || c === 'ArrowUp') return jump();
-    if (c === 'Escape' || c === 'KeyP') { if (mode === 'pause') resume(); else if (mode === 'intro') skip(); else if (mode === 'how') { mode = 'title'; show('title'); } else pause(); return; }
-    if (c === 'KeyR') { if (racing() || mode === 'pause' || (mode === 'res' && canAgain)) restart(); return; }
-    if (c === 'Enter' && !(document.activeElement && document.activeElement.tagName === 'BUTTON')) primary();
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const c = e.code, btn = document.activeElement?.tagName === 'BUTTON';
+    if (c === 'Escape') { if (mode === 'race') menu(); else if (mode === 'pause') resume(); else if (mode === 'intro') call('skipIntro'); else if (mode === 'stable') call('title'); return; }
+    if (c === 'Enter' && !btn) return primary(); if (c === 'Space' && mode === 'intro') return call('skipIntro'); if (mode !== 'race') return;
+    if (c === 'Space' && !btn) { e.preventDefault(); call('pick', 'rate', 'toggle'); } else if (/^Digit[1-6]$/.test(c)) call('pick', 'view', opts.views[+c[5] - 1][0]); else if (c === 'ArrowUp' || c === 'ArrowLeft') step(-1); else if (c === 'ArrowDown' || c === 'ArrowRight') step(1); else if (c === 'KeyR') call('restart'); else if (c === 'KeyT') env(!envOpen); else if (c === 'Comma' || c === 'Period') call('pick', 'rate', c === 'Comma' ? 'down' : 'up');
   });
-  addEventListener('keyup', (e) => { if (K[e.code]) { held[K[e.code]] = 0; mix(); } });
-  addEventListener('blur', () => { release(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-  addEventListener('contextmenu', (e) => { if (touch || racing()) e.preventDefault(); });
-  // cảm ứng: tối đa 4 ngón; vai trò: s = lái, b = bứt tốc, u = vuốt lên để nhảy
-  const ptr = [0, 1, 2, 3].map(() => ({ id: -1, role: '', x: 0, y: 0, done: false }));
-  const inBox = (e, x, y, m) => { const r = e.getBoundingClientRect(); return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m; };
-  addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch') setTouch(true); if (!racing()) return;
-    if (e.target.closest && e.target.closest('.vb-pb')) return;
-    if (e.pointerType === 'mouse') { if (R.ring.contains(e.target)) tap(); else if (!R.lan.contains(e.target)) return; }
-    let p = null; for (const q of ptr) if (q.id < 0) { p = q; break; } if (!p) return;
-    const x = e.clientX, y = e.clientY; p.id = e.pointerId; p.x = x; p.y = y; p.done = false; p.role = 'u';
-    if (e.pointerType === 'mouse') { if (R.lan.contains(e.target)) p.role = 'b'; }
-    else if (inBox(R.jmp, x, y, 4)) { jump(); p.done = true; pop(R.jmp, [{ transform: 'translateY(-.5rem)' }, { transform: 'none' }], 200); }
-    else if (inBox(R.lan, x, y, rem * .8)) p.role = 'b';
-    else if (inBox(R.ring, x, y, rem * 1.2)) tap();
-    else if (x < innerWidth * .5) { p.role = 's'; R.stk.style.transform = `translate(${x}px,${y}px)`; R.knob.style.transform = ''; cls(R.stk, 'on', true); }
-    if (p.role === 'b') { tBurst = true; cls(R.lan, 'dn', true); mix(); }
-  });
-  addEventListener('pointermove', (e) => {
-    for (const p of ptr) if (p.id === e.pointerId) {
-      if (p.role === 's') { const m = rem * 3.6; let dx = e.clientX - p.x; if (dx > m) { p.x += dx - m; dx = m; } else if (dx < -m) { p.x += dx + m; dx = -m; } const v = dx / m, a = Math.abs(v); tSteer = a < .08 ? 0 : v; mix(); R.knob.style.transform = `translateX(${dx}px)`; R.stk.style.transform = `translate(${p.x}px,${p.y}px)`; }
-      else if (p.role === 'u' && !p.done && p.y - e.clientY > rem * 2.2 && Math.abs(e.clientX - p.x) < p.y - e.clientY) { p.done = true; jump(); }
-    }
-  });
-  const up = (e) => { for (const p of ptr) if (p.id === e.pointerId) { p.id = -1; if (p.role === 's') { tSteer = 0; cls(R.stk, 'on', false); } if (p.role === 'b') { tBurst = false; cls(R.lan, 'dn', false); } mix(); } };
-  addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  // tay cầm: cần trái/D-pad lái, A nhịp, RT/X bứt tốc, B hoặc lên nhảy, Start tạm dừng
-  const gb = new Uint8Array(17); let gpOn = false;
-  const poll = () => {
-    if (!gpOn) return; const L = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (let i = 0; i < L.length; i++) if (L[i]) { g = L[i]; break; } if (!g) return;
-    const dn = (i) => g.buttons[i] && g.buttons[i].value > .4 ? 1 : 0, hit = (i) => { const v = dn(i), r = v && !gb[i]; gb[i] = v; return r; };
-    const a = g.axes[0] || 0; gSteer = Math.abs(a) > .16 ? a : dn(15) - dn(14); gBurst = !!(dn(7) || dn(2) || dn(5)); mix();
-    const A = hit(0), B = hit(1), U = hit(12), st = hit(9), Y = hit(3);
-    if (racing()) { if (A) tap(); if (B || U) jump(); if (st) pause(); } else { if (A || st) primary(); if (Y && (mode === 'pause' || mode === 'res')) restart(); }
-  };
-  addEventListener('gamepadconnected', () => { if (gpOn) return; gpOn = true; const f = () => { if (!gpOn) return; poll(); requestAnimationFrame(f); }; f(); });
-  addEventListener('gamepaddisconnected', () => { gpOn = false; gSteer = 0; gBurst = false; mix(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) menu(); });
 
-  /* ---- hiệu ứng một lần ---- */
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  function pop(el, kf, ms, o) { if (el.animate) { if (el._a) el._a.cancel(); el._a = el.animate(kf, { duration: ms, easing: 'ease-out', ...o }); } }
-  const feedback = (s, c) => { txt(R.fb, s); R.fb.className = 'vb-fb ' + c; pop(R.fb, [{ opacity: 1, transform: 'translateY(.5rem)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, offset: .6 }, { opacity: 0 }], 780); };
-  const ringFlash = (c, k) => { R.rf.style.borderColor = c; pop(R.rf, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `scale(${k})` }], 380); };
-  const caption = (text, sub = '', o = {}) => {
-    txt(R.c1, text); txt(R.c2, sub); cls(R.cap, 'storm', !!o.storm); const ms = o.ms || 2600;
-    pop(R.cap, [{ opacity: 0 }, { opacity: 1, offset: 260 / ms }, { opacity: 1, offset: 1 - 500 / ms }, { opacity: 0 }], ms, { easing: 'linear' });
-    if (!calm) pop(R.c1, [{ letterSpacing: '.02em' }, { letterSpacing: '.09em' }], ms, { easing: 'cubic-bezier(.1,.7,.2,1)' });
-    if (o.gate) for (const g of R.cap.querySelectorAll('.gt')) pop(g, [{ transform: 'scaleX(0)', opacity: 1 }, { transform: 'none', opacity: 1, offset: .1 }, { transform: 'none', opacity: 0, offset: .34 }, { opacity: 0 }], ms, { easing: 'cubic-bezier(.6,0,.2,1)' });
-  };
+  const pop = (el, kf, ms, o) => { if (el.animate) { el._a?.cancel(); el._a = el.animate(kf, { duration: ms, easing: 'ease-out', ...o }); } };
+  const caption = (text, sub = '', o = {}) => { txt(R.c1, text); txt(R.c2, sub); cls(R.cap, 'storm', !!o.storm); const ms = o.ms || 2600; pop(R.cap, [{ opacity: 0 }, { opacity: 1, offset: 260 / ms }, { opacity: 1, offset: 1 - 500 / ms }, { opacity: 0 }], ms, { easing: 'linear' }); if (!calm) pop(R.c1, [{ letterSpacing: '.02em' }, { letterSpacing: '.09em' }], ms, { easing: 'cubic-bezier(.1,.7,.2,1)' }); };
+  const countdown = (n) => { txt(R.count, n ? String(n) : 'Chạy!'); cls(R.count, 'w', !n); pop(R.count, calm ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'none', offset: .22 }, { opacity: 1, offset: .7 }, { opacity: 0, transform: 'scale(.94)' }], n ? 860 : 1000); };
 
-  /* ---- đua ---- */
-  let H = [], rows = [], ticks = [], order = [], outSeq = 0, slow = 0, tk = 0, swX = -1, slotDirty = true, lastSim = null, me = 0, hintI = 0, hintT = 0, lastRank = 0, lastCount = null, curHint = '', streak = 0, bestStreak = 0;
-  let nCap = 1.5;
-  const chip = (h) => `<span class="c" style="background:linear-gradient(0deg,${h.color2} 0 .14rem,${h.color} .14rem);color:${h.color2}">${h.num}</span>`;
-  const startRace = (horses) => {
-    H = horses.map((h, k) => ({ i: h.i ?? k, name: h.name, num: h.num ?? k + 1, color: h.color, color2: h.color2, me: !!h.player, out: 0, gate: 0, place: 0, time: 0 }));
-    me = H.findIndex((h) => h.me); if (me < 0) { me = Math.max(0, H.findIndex((h) => h.i === 0)); H[me].me = true; }
-    R.ord.innerHTML = H.map((h) => `<li class="vb-r${h.me ? ' me' : ''}"><span class="p vb-n"></span>${chip(h)}<span class="n">${h.name}</span></li>`).join('') + '<li class="vb-cut"><b></b></li>';
-    rows = [...R.ord.querySelectorAll('.vb-r')].map((e) => ({ e, p: e.firstChild, y: -1 })); R.cut = R.ord.lastChild; R.cutb = R.cut.firstChild;
-    R.ticks.innerHTML = H.map((h) => h.me ? `<div class="t me">${S('0 0 16 18', '<path stroke="#140d08" stroke-width="1" d="M0 0H16L8 17Z"/>')}</div>` : `<div class="t" style="background:${h.color}"></div>`).join('');
-    ticks = [...R.ticks.children].map((e) => ({ e, x: -1 })); order = H.map((_, k) => k); outSeq = 0; slow = tk = 0; streak = bestStreak = 0; hintI = 0; hintT = 0; lastRank = 0; lastCount = null; swX = -1;
-    for (const g of gateEls) cls(g, 'shut', false); txt(R.of, '/ ' + H.length); cls(R.cmb, 'on', false); cls(R.top, 'urg', false); op(R.vig, 0); setHint(''); slotDirty = true; R.cap._a && R.cap._a.cancel();
-    release(); mode = 'race'; show('hud'); layout();
+  const follow = (i, name) => { cur = i; const h = H[i]; R.cc.outerHTML = chip(h).replace('class="c"', 'class="c" data-r="cc"'); R.cc = root.querySelector('[data-r="cc"]'); txt(R.cn, h.name); txt(R.cp, name || ''); rows.forEach((r, k) => cls(r.e, 'me', k === i)); ticks.forEach((t, k) => cls(t.e, 'me', k === i)); picks.forEach((b, k) => cls(b, 'a', k === i)); slow = 0; };
+  /** Gọi mỗi khung lúc đua. x = {wind m/s dọc hướng chạy, slope %} */
+  const update = (sim, dt, x) => {
+    const hs = sim.horses, P = hs[cur], L = sim.leader; W ||= R.strip.clientWidth; slow -= dt;
+    for (const h of hs) { const t = ticks[h.i], q = Math.round(clamp(h.s / LENGTH, 0, 1) * W); if (t.x !== q) { t.x = q; t.e.style.transform = `translateX(${q}px)`; } }
+    const q = x.wall ? Math.round(clamp(sim.stormS / LENGTH, 0, 1) * W) : 0; if (swX !== q) { swX = q; R.sw.style.transform = `translateX(${q}px)`; }
+    if (slow > 0) return; slow = .12; order = hs.map((h) => h.i).sort((a, b) => hs[a].rank - hs[b].rank); const y0 = few ? 1.75 : 1.62;
+    const mine = order.indexOf(cur); order.forEach((i, k) => { const r = rows[i], h = hs[i], vis = !few || k < 4 || i === cur || (mine < 4 && k === 4), y = few ? Math.min(k, 4) : k; cls(r.e, 'hid', !vis); if (r.y !== y) { r.y = y; r.e.style.transform = `translateY(${y * y0}rem)`; } txt(r.p, String(k + 1)); txt(r.g, h.finishTime > 0 ? fmt(h.finishTime) : k === 0 || !sim.running ? '' : '+' + num(Math.max(0, L.s - h.s)) + ' m'); });
+    gates.forEach((g, i) => cls(g, 'shut', x.shut?.[i] > 0)); txt(R.time, fmt(sim.time, 0)); txt(R.dist, L.s < LENGTH ? `còn ${Math.max(0, Math.round((LENGTH - L.s) / 10) * 10)} m` : 'đã có con về đích');
+    txt(R.spd, String(Math.round(P.speed * 3.6))); txt(R.rank, P.finishTime > 0 ? `về thứ ${P.place}` : `hạng ${P.rank}`); bar(R.bs, P.stamina); bar(R.be, P.effort); bar(R.bm, P.mud); cls(R.bs, 'low', P.stamina < .22);
+    const w = x.wind; txt(R.wi, Math.abs(w) < .6 ? 'lặng' : `${w > 0 ? 'xuôi' : 'ngược'} ${num(Math.abs(w))} m/s`); const sl = x.slope; txt(R.sl, Math.abs(sl) < .4 ? 'bằng' : `${sl > 0 ? 'lên' : 'xuống'} ${num(Math.abs(sl))}%`);
+    cls(R.xd, 'on', P.draft); cls(R.xg, 'on', P.gust); cls(R.xb, 'on', P.burst); cls(R.xs, 'on', P.slip > .15 || P.stumble > .15);
   };
-  const setHint = (s) => { if (s === curHint) return; curHint = s; if (s) R.hint.innerHTML = s; cls(R.hint, 'on', !!s); };
-  const emb = (h) => { const e = h.ember ?? 1; return clamp(e > 1.5 ? e / 100 : e, 0, 1); };
-  const before = (hs, a, b) => { // a đứng trước b?
-    const A = hs[a], B = hs[b], oa = A.state === 'out', ob = B.state === 'out'; if (oa !== ob) return ob; if (oa) return H[a].out > H[b].out || (H[a].out === H[b].out && A.s > B.s);
-    const pa = A.state === 'done' ? A.place || 1 : 99, pb = B.state === 'done' ? B.place || 1 : 99; return pa !== pb ? pa < pb : A.s > B.s; };
-  const HINTS = [
-    [8, 95, () => touch ? 'Chạm nút móng khi vòng cam khép vào' : 'Nhấn <span class="vb-key">Space</span> khi vòng cam khép vào móng', () => input.combo >= 4],
-    [95, 170, () => touch ? 'Giữ cây đèn để bứt tốc' : 'Giữ <span class="vb-key">Shift</span> để bứt tốc', () => input.used > .8],
-    [170, 235, () => 'Núp sau ngựa khác để lửa hồi lại', () => false],
-    [235, 300, () => touch ? 'Vuốt lên bên phải để nhảy qua khúc gỗ' : 'Nhấn <span class="vb-key">W</span> để nhảy qua khúc gỗ', () => false]];
-  Object.defineProperties(input, { combo: { value: 0, writable: true }, used: { value: 0, writable: true } });
-
-  const update = (sim, dt = .016) => {
-    if (!sim || !sim.horses || !H.length) return; lastSim = sim; const hs = sim.horses, P = hs[me]; if (!P) return;
-    // vòng nhịp: phase 0→1, đúng nhịp tại lúc quay vòng
-    const b = sim.beat; if (b) { const ph = b.phase - Math.floor(b.phase); R.cr.style.transform = `scale(${(1.7 - .7 * ph).toFixed(3)})`; const on = b.active !== false; op(R.cr, on ? clamp(ph * 2 - .1, 0, 1) : 0); op(R.hot, !on || ph > .4 ? 0 : (1 - ph * 2.5) * .35); }
-    const e = emb(P), burst = input.burst && e > .01 && !sim.emberLocked; input.used += burst ? dt : 0; input.combo = streak;
-    tk += dt; const fl = 1 + .05 * Math.sin(tk * 13) + .035 * Math.sin(tk * 29.3 + 1); R.fm.style.transform = `scale(${((.42 + .58 * e) * (2 - fl)).toFixed(3)},${((.3 + .7 * e) * fl * (burst ? 1.28 : 1)).toFixed(3)})`;
-    op(R.gw, (.2 + .5 * e) * fl + (burst ? .35 : 0));
-    slow -= dt; if (slow > 0) return; slow = .09;
-    // mốc trên dải tiến độ
-    for (let k = 0; k < hs.length && k < ticks.length; k++) { const x = Math.round(clamp(hs[k].s / LENGTH, 0, 1) * W * 2) / 2, t = ticks[k]; if (t.x !== x) { t.x = x; t.e.style.transform = `translateX(${x}px)`; } cls(t.e, 'x', hs[k].state === 'out'); }
-    const sx = Math.round(clamp((sim.stormS ?? -99) / LENGTH, 0, 1) * W * 2) / 2; if (sx !== swX) { swX = sx; R.sw.style.transform = `translateX(${sx}px)`; }
-    R.lv.style.transform = `scaleY(${e.toFixed(2)})`; cls(R.lan, 'low', e < .18 || !!sim.emberLocked);
-    txt(R.spd, Math.round((P.speed || 0) * 3.6)); if (!(P.combo > 0)) streak = 0; const c = streak; cls(R.cmb, 'on', c > 1); if (c > 1) txt(R.cmb, '×' + c);
-    const T = Math.max(0, sim.time || 0) | 0; if (R.time._s !== T) { R.time._s = T; txt(R.time, `${T / 60 | 0}:${T % 60 < 10 ? '0' : ''}${T % 60}`); }
-    // thứ hạng
-    for (let k = 0; k < hs.length && k < H.length; k++) if (hs[k].state === 'out' && !H[k].out) H[k].out = ++outSeq;
-    for (let i = 1; i < order.length; i++) { const v = order[i]; let j = i - 1; while (j >= 0 && before(hs, v, order[j])) { order[j + 1] = order[j]; j--; } order[j + 1] = v; }
-    let rank = 1, alive = 0; for (let i = 0; i < order.length; i++) { const k = order[i], out = hs[k].state === 'out'; if (!out) alive++; if (k === me) rank = i + 1; }
-    for (let i = 0; i < order.length; i++) {
-      const k = order[i], r = rows[k], out = hs[k].state === 'out'; const hid = few && i > 2 && k !== me, y = few ? Math.min(i, 3) + (i > 2 ? .12 : 0) : i;
-      if (r.y !== y) { r.y = y; r.e.style.transform = `translateY(${y * nCap}rem)`; } cls(r.e, 'hid', hid); cls(r.e, 'x', out); if (r.r !== i) { r.r = i; r.p.textContent = i + 1; }
-    }
-    if (rank !== lastRank) { if (lastRank && rank < lastRank) pop(R.place, [{ transform: 'scale(1.18)', color: '#ff8a3c' }, { transform: 'none' }], 420); lastRank = rank; txt(R.place, rank); }
-    // suất và khoảng cách
-    const g = clamp(sim.gate ?? 0, 0, 3) | 0, pass = g < 3 ? GATE_PASS[g] : 0, gone = P.state === 'out'; let through = 0; for (let k = 0; k < hs.length; k++) if (hs[k].state !== 'out' && hs[k].s >= GATES[g]) through++;
-    const passed = P.s >= GATES[g], left = Math.max(0, pass - through), urg = g < 3 && !gone && !passed && rank > pass && GATES[g] - P.s < 380;
-    const key = gone ? -9 : passed ? -1 - g : left + g * 20; if (R.slots._k !== key) { R.slots._k = key; txt(R.slots, gone ? 'Bão đã bắt kịp bạn' : g > 2 ? (passed ? 'Đã tới Đài Lửa' : 'Đài Lửa') : passed ? `Đã qua cổng ${g + 1}` : `Còn ${left} suất`); }
-    const dm = gone || passed ? -1 : Math.max(0, Math.round(GATES[g] - P.s)); if (R.dist._d !== dm || slotDirty) { R.dist._d = dm; txt(R.dist, dm < 0 ? '' : g > 2 ? `còn ${dm} m` : `cổng ${g + 1} còn ${dm} m`); }
-    cls(R.top, 'urg', urg); cls(R.place, 'urg', urg);
-    if (!few && (R.cut._k !== g || slotDirty)) { R.cut._k = g; R.cut.style.transform = `translateY(${pass * nCap}rem)`; op(R.cut, g < 3 ? 1 : 0); txt(R.cutb, g < 3 ? `cổng ${g + 1}` : ''); } slotDirty = false;
-    // bão
-    const gap = P.s - (sim.stormS ?? -999), near = gone ? 1 : clamp(1 - (gap - 8) / 62, 0, 1); op(R.vig, Math.max(near * near, urg ? .22 : 0)); const gs = !gone && gap < 70 && P.state === 'race'; cls(R.gap, 'on', gs); if (gs) { const gi = Math.max(0, Math.round(gap)); if (R.gap._d !== gi) { R.gap._d = gi; txt(R.gap, port ? `bão cách ${gi} m` : `Bão cách ${gi} m`); } }
-    // gió
-    let ing = !!P.gust; if (P.gust === undefined && sim.gusts) for (let i = 0; i < sim.gusts.length; i++) { const u = sim.gusts[i]; if (P.s >= u.s0 && P.s <= u.s1 && Math.abs(P.d - u.d) <= (u.w ?? 3) / 2) ing = true; }
-    cls(R.cg, 'on', ing); cls(R.cd, 'on', (P.draft || 0) > .15);
-    if (firstRace && mode === 'race') { while (hintI < HINTS.length && (P.s > HINTS[hintI][1] || HINTS[hintI][3]())) hintI++; const q = HINTS[hintI]; setHint(q && P.s >= q[0] ? q[2]() : ''); if (!q) firstRace = false; }
-  };
-  const event = (ev) => {
-    const t = ev.type; if (ev.horse != null && typeof ev.horse === 'object') ev = { ...ev, horse: ev.horse.i };
-    if (ev.horse != null && ev.horse !== H[me]?.i && /JUMP|STUMBLE|SPLASH/.test(t)) return;
-    if (t === 'BEAT_MISS') streak = 0; else if (t === 'BEAT_PERFECT' || t === 'BEAT_GOOD') { if (++streak > bestStreak) bestStreak = streak; }
-    if (t === 'BEAT_PERFECT') { feedback('Chuẩn nhịp', 'p'); ringFlash('#ff8a3c', 1.55); } else if (t === 'BEAT_GOOD') { feedback('Khá', ''); ringFlash('#efe6d6', 1.25); } else if (t === 'BEAT_MISS') { feedback('Lệch nhịp', 'm'); ringFlash('#a9bfd2', .9); }
-    else if (t === 'CLEAN_JUMP') feedback('Nhảy gọn', 'p'); else if (t === 'STUMBLE') feedback('Vấp', 'm'); else if (t === 'SPLASH') feedback('Vũng lầy', 'm');
-    else if (t === 'GUST_IN') pop(R.cg, [{ transform: 'translateX(-1.4rem)' }, { transform: 'none' }], 350); else if (t === 'DRAFT_IN') pop(R.cd, [{ transform: 'translateX(-1rem)' }, { transform: 'none' }], 350);
-    else if (t === 'GATE_SHUT') { const g = clamp(ev.gate | 0, 0, 2); if (gateEls[g]) cls(gateEls[g], 'shut', true); pop(R.fls, [{ opacity: .5 }, { opacity: .06, offset: .3 }, { opacity: .26, offset: .42 }, { opacity: 0 }], 520); if (!lastSim || !lastSim.horses[me] || lastSim.horses[me].state !== 'out') caption(`Cổng ${g + 1} đã đóng`, `${GATE_PASS[g]} ngựa còn lại trên đường đua`, { storm: true, gate: true }); }
-    else if (t === 'SWALLOWED') { const k = H.findIndex((h) => h.i === ev.horse); if (k >= 0) { if (!H[k].out) H[k].out = ++outSeq; H[k].gate = (ev.gate ?? 0) + 1; } }
-    else if (t === 'PLAYER_OUT') { setHint(''); caption('Bão đã bắt kịp', 'Hạt Dẻ chậm lại giữa màn mưa', { storm: true, ms: 3200 }); }
-    else if (t === 'FINISH') { const k = H.findIndex((h) => h.i === ev.horse); if (k >= 0) { H[k].place = ev.place; H[k].time = ev.time || (lastSim && lastSim.time) || 0; } if (k === me) caption(ev.place === 1 ? 'Lửa đã về Đài' : ev.place === 2 ? 'Về nhì' : ev.place === 3 ? 'Về ba' : 'Đã tới đích', '', { ms: 3000 }); }
-  };
-  const countdown = (n) => {
-    if (n === lastCount) return; lastCount = n; if (n == null || n < 0) return; if (mode === 'race' && n > 0) mode = 'count'; if (n === 0 && mode === 'count') mode = 'race';
-    const g = n === 0; R.count.classList.toggle('w', g); txt(R.count, g ? 'Chạy' : n); pop(R.count, [{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'none', offset: .18 }, { opacity: 1, transform: 'scale(.97)', offset: .7 }, { opacity: 0, transform: 'scale(.9)' }], g ? 1100 : 950);
-  };
-  /** data: {place|placing, time, ember 0..1, bestCombo, gate (1..3 nếu bị loại), order:[{i,place,time,gate}] tùy chọn} */
-  const results = (d = {}) => {
-    const place = d.place ?? d.placing ?? 0, P = lastSim && lastSim.horses[me], lost = !!(d.gate || d.out || (P && P.state === 'out' && !(place >= 1 && place <= 3)) || !place);
-    const gi = d.gate || (H[me] && H[me].gate), s = lost ? END['g' + gi] || END.out : END[place] || END.far; txt(R.rh, s[0]); txt(R.rs, s[1]); cls(R.res, 'lost', lost);
-    let best = parseFloat(store.get('best', '')) || 0, rec = false; if (!lost && d.time > 0 && (!best || d.time < best - .004)) { rec = best > 0; best = d.time; store.set('best', best); }
-    txt(R.rtl, lost ? 'Bám trụ được' : 'Thời gian'); txt(R.rt, d.time > 0 ? fmt(d.time) : '–'); txt(R.rec, rec ? 'Kỷ lục mới' : ''); txt(R.rb, best ? fmt(best) : 'Chưa về đích lần nào');
-    const em = d.ember ?? (P ? emb(P) : 0); txt(R.re, Math.round(clamp(em > 1.5 ? em / 100 : em, 0, 1) * 100) + '%'); txt(R.rc, String(Math.max(d.bestCombo ?? d.combo ?? 0, bestStreak)));
-    if (H.length) {
-      const L = d.order ? d.order.map((o) => { const h = H.find((q) => q.i === (o.i ?? o)) || H[0]; return { h, time: o.time, gate: o.gate, out: !!(o.gate || o.out) }; })
-        : order.map((k) => ({ h: H[k], gate: H[k].gate, time: H[k].time || (lastSim && lastSim.horses[k].state === 'done' && lastSim.horses[k].finishTime) || 0, out: !!H[k].out || (lastSim && lastSim.horses[k].state === 'out') }));
-      R.tbl.innerHTML = L.map((o, i) => `<li class="${o.h.me ? 'me ' : ''}${o.out ? 'x' : ''}"><span class="p">${i + 1}</span>${chip(o.h)}<span>${o.h.name}</span><span class="t">${o.out ? (o.gate ? 'cổng ' + o.gate : i >= 9 ? 'cổng 1' : i >= 6 ? 'cổng 2' : 'cổng 3') : o.time > 0 ? fmt(o.time) : ''}</span></li>`).join('');
-    }
-    release(); setHint(''); op(R.vig, 0); if (R.cap._a) R.cap._a.cancel(); mode = 'res'; show('res'); canAgain = false; clearTimeout(resAt); resAt = setTimeout(() => { canAgain = true; }, 350); // tránh chạm nhầm lúc còn đang gõ nhịp
-  };
-  const ui = {
-    input, settings, get mode() { return mode; }, consume() { input.tap = false; input.jump = false; },
+  const api = {
+    settings: set, mark, env, caption, countdown, follow, update, get mode() { return mode; },
     loading(p, text = '') { p = clamp(p, 0, 1); mode = 'load'; show('load'); R.lf.style.transform = `scaleX(${p})`; R.lh.style.transform = `translateX(${p * 100}%)`; txt(R.ls, STORY[Math.min(3, p * 4 | 0)]); txt(R.lt, text); },
-    title() { release(); mode = 'title'; op(R.vig, 0); show('title'); },
-    intro() { mode = 'intro'; show('intro'); },
-    countdown, startRace, update, event, results, caption, hint: setHint, poll,
-    hideAll() { release(); mode = 'none'; show(); op(R.vig, 0); setHint(''); for (const e of [R.cap, R.count, R.fls]) if (e._a) e._a.cancel(); } };
-  addEventListener('resize', layout); paintSet(); layout();
+    title() { mode = 'title'; show('title'); }, intro() { mode = 'intro'; show('intro'); },
+    race() { mode = 'race'; env(false); show('hud'); R.cap._a?.cancel(); layout(); },
+    stable(i, w, sub, sw) { mode = 'stable'; show('stb'); follow(i); txt(R.sn, H[i].name); txt(R.sd, sub); for (const [k] of opts.catalog) mark('w-' + k, w[k]); sws.forEach((b, k) => cls(b, 'a', k === sw)); },
+    results(list, head, text) { mode = 'res'; show('res'); lock = performance.now() + 400; R.cap._a?.cancel(); txt(R.rh, head); txt(R.rs, text); R.tbl.innerHTML = list.map((h, k) => `<li class="${h.i === cur ? 'me' : ''}"><span class="p">${k + 1}</span>${chip(H[h.i])}<span>${H[h.i].name}</span><span class="t">${k ? '+' + num(h.finishTime - list[0].finishTime, 2) : fmt(h.finishTime)}</span></li>`).join(''); },
+    hideAll() { mode = 'none'; show(''); env(false); for (const e of [R.cap, R.count, R.fls]) e._a?.cancel(); },
+  };
+  addEventListener('resize', layout); paint(); layout();
   if (document.fonts) for (const f of ['700 20px "VB Display"', '500 20px "VB Text"', '700 20px "VB Text"']) document.fonts.load(f, 'Ađếơ').catch(() => { });
-  ui.ready = document.fonts ? document.fonts.ready : Promise.resolve();
-  return ui;
+  api.ready = document.fonts ? document.fonts.ready : Promise.resolve(); return api;
 }
