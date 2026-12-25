@@ -9,6 +9,7 @@ export function createSurface(P, N, J, W, I, keep = () => true) {
   /** Trộn trọng số tối đa 4 xương: list = [[chỉ số đỉnh, hệ số]] */
   const blend = (list) => { const m = new Map(); for (const [v, k] of list) for (let e = 0; e < 4; e++) { const w = W[v * 4 + e] * k; if (w > 1e-4) m.set(J[v * 4 + e], (m.get(J[v * 4 + e]) || 0) + w); } const a = [...m].sort((x, y) => y[1] - x[1]).slice(0, 4), s = a.reduce((x, y) => x + y[1], 0) || 1, j = [0, 0, 0, 0], w = [0, 0, 0, 0]; a.forEach((x, i) => { j[i] = x[0]; w[i] = x[1] / s; }); return { j, w }; };
   const at = (t, u, v, l, p) => { const a = T[t * 3], b = T[t * 3 + 1], c = T[t * 3 + 2], q = 1 - u - v, nn = [0, 1, 2].map((k) => N[a + k] * q + N[b + k] * u + N[c + k] * v), L = Math.hypot(...nn) || 1; return { p, n: nn.map((x) => x / L), t: l, ...blend([[a / 3, q], [b / 3, u], [c / 3, v]]) }; };
+  let last = T[0];   // các điểm dò thường nằm sát nhau: bắt đầu từ kết quả lần trước thì bỏ qua được gần hết các cụm
   return {
     /** far = lấy giao điểm xa nhất (đi từ trong ra) */
     ray(o, d, far = false, max = 9) {
@@ -17,6 +18,6 @@ export function createSurface(P, N, J, W, I, keep = () => true) {
       return bi < 0 ? null : at(bi, bu, bv, bt, [ox + dx * bt, oy + dy * bt, oz + dz * bt]);
     },
     /** đỉnh gần nhất: đủ dùng cho phụ kiện cứng */
-    near(p) { let bd = 1e9, b = 0; for (let i = 0; i < T.length; i++) { if (i % (CH * 3) === 0) { const q = B[i / (CH * 3)]; let e = 0; for (let k = 0; k < 3; k++) e += Math.max(q[k] - p[k], 0, p[k] - q[k + 3]) ** 2; if (e >= bd) { i += CH * 3 - 1; continue; } } const k = T[i], d = (P[k] - p[0]) ** 2 + (P[k + 1] - p[1]) ** 2 + (P[k + 2] - p[2]) ** 2; if (d < bd) { bd = d; b = k; } } return { p: [P[b], P[b + 1], P[b + 2]], n: [N[b], N[b + 1], N[b + 2]], ...blend([[b / 3, 1]]) }; },
+    near(p) { const [x, y, z] = p, D = (k) => (P[k] - x) ** 2 + (P[k + 1] - y) ** 2 + (P[k + 2] - z) ** 2; let b = last, bd = D(b); for (let i = 0; i < T.length; i++) { if (i % (CH * 3) === 0) { const q = B[i / (CH * 3)], ex = Math.max(q[0] - x, 0, x - q[3]), ey = Math.max(q[1] - y, 0, y - q[4]), ez = Math.max(q[2] - z, 0, z - q[5]); if (ex * ex + ey * ey + ez * ez >= bd) { i += CH * 3 - 1; continue; } } const k = T[i], d = D(k); if (d < bd) { bd = d; b = k; } } last = b; return { p: [P[b], P[b + 1], P[b + 2]], n: [N[b], N[b + 1], N[b + 2]], ...blend([[b / 3, 1]]) }; },
   };
 }

@@ -10,6 +10,7 @@ import { SHADOW, BLUSH, LIP, HOOF, WRAP, EYE, TOP, PANTS } from './gear/data.js'
 import { PAT_F } from './gear/glsl.js';
 import { createInk } from './tattoo.js';
 import { buildLocks, skullTable, DYE_COLORS, bald } from './hair.js';
+import { BREED_F, BREED_MAIN, BREED_END, breedOf } from './breeds.js';
 
 const N = 12, cl = (x, a, b) => (x < a ? a : x > b ? b : x), sm = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t, fr = (x) => x - Math.floor(x);
 const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -98,7 +99,7 @@ const COAT_F = `
  vec3 headL( vec3 p ) { vec2 q = p.zy - vec2( ${HO[1]}, ${HO[0]} ); float c = ${Math.cos(HEAD_A).toFixed(5)}, s = ${Math.sin(HEAD_A).toFixed(5)}; return vec3( abs( p.x ), q.x * c + q.y * s, -q.x * s + q.y * c ); }
  float seg( vec2 p, vec2 a, vec2 b ) { p -= a; b -= a; return length( p - b * clamp( dot( p, b ) / dot( b, b ), 0., 1. ) ); }
  float star5( vec2 p, float r ) { float a = atan( p.x, p.y ), n = 6.28318 / 5.; a = mod( a + n * .5, n ) - n * .5; vec2 q = length( p ) * vec2( cos( a ), abs( sin( a ) ) ); return dot( q - vec2( r, 0. ), normalize( vec2( .588, .95 ) ) ); }
- float spiral( vec2 p, float r, float w ) { float l = length( p ), a = atan( p.y, p.x ) / 6.28318; float t = fract( l / r * 2.2 - a ) - .5; return max( abs( t ) * r / 2.2 - w, l - r ); }`+ PAT_F;
+ float spiral( vec2 p, float r, float w ) { float l = length( p ), a = atan( p.y, p.x ) / 6.28318; float t = fract( l / r * 2.2 - a ) - .5; return max( abs( t ) * r / 2.2 - w, l - r ); }` + PAT_F + BREED_F;
 const COAT_MAIN = `
  vec3 gEmi = vec3( 0. ); vec3 p = vR; float eyeM = step( .5, vRg.x ), mouM = step( .5, vRg.y ), hairM = smoothstep( .35, .65, vRg.z ); gAO = vC.r; vec3 rn = normalize( vRN );
  vec4 n1 = tri( p, 1.1 ), n2 = tri( p + .31, 3.7 ); vec3 tr = flowDirF( p ); vec3 q = p - tr * dot( p, tr ) * .93; vec4 fur = tri( q, 26. ), fur2 = tri( q, 9. );
@@ -109,7 +110,7 @@ const COAT_MAIN = `
  float under = smoothstep( .35, -.7, rn.y ) * .55 + smoothstep( .36, 0., distance( p.zy, vec2( -.30, 1.14 ) ) ) * .5 + isHead * smoothstep( .3, .6, h.y ) * .25;
  col = mix( col, uK[1], clamp( top * .75 + ( n1.r - .5 ) * 1.1, 0., 1. ) ); col = mix( col, uK[2], clamp( under + ( n2.r - .5 ) * .5, 0., .85 ) );
  // đốm tròn trên mông, sườn, vai
- float dz = smoothstep( .95, 1.25, p.y ) * ( 1. - isHead ) * smoothstep( 2., 1.6, p.y ); float dap = smoothstep( .05, .85, tri( p + ( n2.r - .5 ) * .07, 2.15 ).b ) * smoothstep( .25, .6, n1.r + n2.r * .3 );
+ float dz = smoothstep( .95, 1.25, p.y ) * ( 1. - isHead ) * smoothstep( 2., 1.6, p.y ); float dap = smoothstep( .10, .95, tri( p + ( n2.r - .5 ) * .07, 2.15 ).b ) * smoothstep( .25, .6, n1.r + n2.r * .3 );
  col = mix( col, mix( mix( uK[0], uK[1], .55 ), uK[2], dap ), uX.x * dz * .55 );
  col = mix( col, vec3( .52, .50, .49 ) * ( .4 + .8 * fur.g ), uX.y * .42 * smoothstep( .75, 1.05, p.y ) * ( 1. - isHead * .85 ) );
  // khối cơ: rãnh vai, đùi, ngực đọc được dưới nắng xiên (chỉ đổi bóng, không đổi lưới)
@@ -120,13 +121,13 @@ const COAT_MAIN = `
  col = mix( col, uK[3], pts * uP.x );
  float muz = isHead * smoothstep( .42, .54, h.y + ( n2.r - .5 ) * .06 ); col = mix( col, uK[4], muz * .8 );
  float eyeD = distance( h, vec3( .092, .137, .006 ) ); col = mix( col, uK[4] * .5, isHead * smoothstep( .066, .036, eyeD ) * .8 );
- float shine = 1., rough = .56;
+ float shine = 1., rough = .56;` + BREED_MAIN + `
  // vết trắng ở mặt
  float face = isHead * step( 0., rn.y ), bw = uX.z > 2.5 ? .026 + .010 * sin( h.y * 13. + 1. ) : uX.z > 1.5 ? .011 + .004 * sin( h.y * 17. ) : 0.;
  float bl = face * smoothstep( .0035, -.0035, h.x - bw * smoothstep( .02, .10, h.y ) - ( n2.r - .5 ) * .012 ) * step( .01, bw ) * smoothstep( .625, .59, h.y ) * step( .0, h.y );
  bl = max( bl, face * step( .5, uX.z ) * smoothstep( .030, .022, length( vec2( h.x * 1.15, ( h.y - .135 ) * .75 ) ) + ( n2.r - .5 ) * .012 ) );
  float sk = fore ? ( p.x > 0. ? uSock.x : uSock.y ) : ( p.x > 0. ? uSock.z : uSock.w ); float sock = step( .05, sk ) * smoothstep( .012, -.012, p.y - sk - ( n2.r - .5 ) * .09 ) * step( p.y, .8 );
- float wh = max( bl, sock ); col = mix( col, vec3( .72, .69, .64 ) * ( .82 + .3 * fur2.r ), wh );
+ float wh = max( bl, sock ); if ( gBare > .5 || uBr.x == 1. ) wh = 0.; col = mix( col, vec3( .72, .69, .64 ) * ( .82 + .3 * fur2.r ), wh );
  if ( bl > .5 && h.y > .50 ) col = mix( col, vec3( .55, .33, .29 ), smoothstep( .50, .58, h.y ) * .7 );
  // hình xăm: đọc từ texture trải theo thân (tattoo.js); mực bị sợi lông kéo loang, ngấm đậm nhạt theo từng sợi và theo khối cơ, không nằm nổi trên da
  float inkA = 0.;
@@ -138,7 +139,7 @@ const COAT_MAIN = `
    ic = mix( ic, vec3( .34, .27, .20 ) * ( .7 + .5 * fur2.r ), smoothstep( .055, .012, lc ) * smoothstep( .045, .010, li ) * ( 1. - gl ) );   // mực đen trên lông đen: đổi thành lông tẩy sáng cho đọc được hình
    ic *= mix( .62 + .62 * ( fur.g * .6 + fur2.g * .4 ), 1., gl * .7 ) * ( 1. + .22 * mus ); col = mix( col, ic, inkA ); rough = mix( rough, mix( .66, .12, gl ), inkA ); shine *= 1. - .35 * inkA * ( 1. - gl ); gEmi += ic * inkA * ( kh > .5 ? uInkFx.z : uInkFx.x ) * ( .8 + .2 * sin( uTime * 2.2 + p.z * 6. ) ); } }
  // sợi lông ngắn
- float near = clamp( .0011 / length( fwidth( p ) ), 0., 1. ); float fb = fur.g * .6 + fur2.g * .4; col *= 1. + .30 * ( fb - .5 ) * mix( .4, 1., near ); float hgt = fb * .00042 * near + mus * .0045 + inkA * uInkFx.w * step( .5, isHead ) * .0024;
+ float near = clamp( .0011 / length( fwidth( p ) ), 0., 1. ); float fb = fur.g * .6 + fur2.g * .4; fb = mix( fb, .5, gBare ); col *= 1. + .30 * ( fb - .5 ) * mix( .4, 1., near ); float hgt = brH + fb * .00042 * near + mus * .0045 + inkA * uInkFx.w * step( .5, isHead ) * .0024;
  col *= 1. + .12 * mus;
  // da mỏng: mạch máu ở mặt, vai, bụng, đùi trong
  float vz = max( isHead * smoothstep( .18, .24, h.y ) * smoothstep( .50, .42, h.y ), smoothstep( .75, .95, p.y ) * smoothstep( 1.35, 1.1, p.y ) ) * ( 1. - uP.z * .5 ); { float vf = isHead > .5 ? 2.2 : 1.3; vec3 vp = p + .13, vx = dFdx( p ), vy = dFdy( p ); float v0 = tri( vp, vf ).a, vk = mix( .0008, .00022, isHead ) * vz * uP.y * smoothstep( .42, .6, n1.r + n2.r * .15 ) ; gDh = vec2( tri( vp + vx, vf ).a - v0, tri( vp + vy, vf ).a - v0 ) * vk; }
@@ -160,7 +161,7 @@ const COAT_MAIN = `
  // sẹo dài chém qua mắt của ngựa chột
  if ( uFx.z > .5 && ( uFx.z < 1.5 ? p.x > 0. : p.x < 0. ) ) { vec2 e_ = h.yz; float wv_ = .004 * sin( e_.x * 90. ), d_ = seg( e_ + vec2( 0., wv_ ), vec2( .045, .085 ), vec2( .235, -.055 ) ), l_ = isHead * smoothstep( .02, .05, h.x ), w_ = .0052 * ( 1. - .5 * smoothstep( .06, .12, abs( e_.x - .137 ) ) ); float in_ = smoothstep( w_ + .0015, w_ - .001, d_ ) * l_, out_ = smoothstep( .013, .005, d_ ) * l_; col = mix( col, vec3( .16, .055, .045 ), out_ * .45 ); col = mix( col, vec3( .62, .33, .28 ) * ( .8 + .4 * n2.r ), in_ ); float t_ = ( e_.x - .045 ) / .19, st_ = smoothstep( .0022, .0010, abs( fract( t_ * 7. ) - .5 ) / 7. * .23 ) * smoothstep( .017, .014, d_ ) * l_ * step( .10, abs( t_ - .48 ) ); col = mix( col, vec3( .05, .02, .018 ), st_ ); rough = mix( rough, .34, in_ ); hgt += ( out_ - in_ * .6 ) * .0016; shine *= 1. - .8 * out_; }
  // móng
- float hoof = smoothstep( .004, -.004, p.y - hoofY - ( n2.r - .5 ) * .01 ); vec3 hc = mix( vec3( .045, .036, .030 ), vec3( .30, .22, .15 ), sock ); hc *= .75 + .5 * texture2D( uNoise, vec2( atan( p.x - sign( p.x ) * .2, p.z - ( fore ? .69 : -.89 ) ) * .9, p.y * .25 ) ).g; hc *= .96 + .04 * sin( p.y * 380. ); float hr = .5;
+ float hoof = smoothstep( .004, -.004, p.y - hoofY - ( n2.r - .5 ) * .01 ); vec3 hc = mix( vec3( .045, .036, .030 ), vec3( .30, .22, .15 ), sock ); hc *= .75 + .5 * texture2D( uNoise, vec2( atan( p.x - sign( p.x ) * .2, p.z - ( fore ? .69 : -.89 ) ) * .9, p.y * .25 ) ).g; hc *= .96 + .04 * sf( p.y * 380. ); float hr = .5;
  if ( uHoofA.w > -.5 && hoof > .01 ) { vec2 hq = vec2( atan( p.x - sign( p.x ) * .2, p.z - ( fore ? .69 : -.89 ) ) * .075, p.y ); hc = pat( uHoofA.w, uHoofA.w > 39.5 ? hq : hq * 2.1, uHoofA.rgb, uHoofB.rgb ) * ( .92 + .12 * n2.r ); hr = mix( .62, .07, uHoofB.w ); if ( uFx.y > .01 ) gEmi += hoof * uFx.y * ( uHoofA.w > 39.5 ? uHoofB.rgb * smoothstep( .030, .024, p.y ) : uHoofB.rgb * pg ); }
  col = mix( col, hc, hoof ); rough = mix( rough, hr, hoof ); shine *= 1. - hoof;
  // băng cuốn chân
@@ -186,9 +187,9 @@ const COAT_MAIN = `
   else if ( own && ty == 7. ) { pg = 0.; col = pat( 17., e.yz * .12, vec3( .02, .01, .08 ), vec3( .25, .75, 1. ) ); gEmi += col * ( .5 + pg ); col = mix( col, vec3( .002 ), smoothstep( .22, .16, r ) ); }
   else if ( own && ty == 8. ) { col = uK[4] * ( .7 + .5 * n2.r ); float cr = smoothstep( .10, .04, abs( e.z + .30 - .35 * e.y * e.y ) ); col = mix( col, vec3( .008 ), cr ); rough = .5; }
   shine = 0.; gAO = .8; hgt = 0.; }
- float lum = dot( col, vec3( .3, .59, .11 ) ); shine *= mix( .22, 1., smoothstep( .0, .14, lum ) );          // lông sẫm nuốt sáng: vệt bóng yếu và hẹp, không ngả xám
- gS = vec4( mix( .055, .13, sw ) * shine, mix( 42., 110., sw ), .75 * shine, 11. ); gRim = .95 * shine * ( 1. - eyeM );
- float gFur = mix( mix( .28, 1., smoothstep( .0, .14, lum ) ), 1., max( max( eyeM, mouM ), sw * .6 ) ); diffuseColor.rgb = col; float gRough = rough, gHgt = hgt;`;
+ ` + BREED_END + ` float lum = dot( col, vec3( .3, .59, .11 ) ); shine *= mix( .22, 1., smoothstep( .0, .14, lum ) );          // lông sẫm nuốt sáng: vệt bóng yếu và hẹp, không ngả xám
+ gS = vec4( mix( .055, .13, sw ) * shine, mix( 42., 110., sw ), .75 * shine * ( 1. + uBrB.w ), 11. ); gS.x *= 1. + .8 * uBrB.w; gRim = .95 * shine * ( 1. - eyeM );
+ float gFur = mix( mix( .28, 1., smoothstep( .0, .14, lum ) ), 1., max( gBare, max( max( eyeM, mouM ), sw * .6 ) ) ); diffuseColor.rgb = col; float gRough = rough, gHgt = hgt;`;
 
 function patch(mat, un, kind) {
   const D = kind === 'decor';
@@ -203,7 +204,7 @@ function patch(mat, un, kind) {
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>' + RE_COAT)
       .replace('#include <map_fragment>', '').replace('#include <color_fragment>', '')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (D ? '' : 'material.specularColorBlended *= gFur; material.specularF90 *= gFur;'))
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', D ? 'float metalnessFactor = gMetal;' : 'float metalnessFactor = 0.;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;').replace('#include <metalnessmap_fragment>', `float metalnessFactor = ${D ? 'gMetal' : 'gMet'};`)
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gEmi;')
       .replace('#include <aomap_fragment>', AO_F)
@@ -246,7 +247,7 @@ const LOCK_BEGIN = ` // aH: t, vùng (< .27 tóc, còn lại bờm), ngẫu nhi�
  off = mix( off, wd * len, q ); off += wv * len * t * ( .012 + ( .05 + .09 * lo ) * uSpd ) + vec3( 0., uBob * .10 * ( 1. - lo * .5 ), 0. ) * len * t;
  vec3 tan = normalize( mix( d0, wd, q ) ), objectNormal = normalize( sk * normal ); objectNormal = normalize( objectNormal - tan * dot( tan, objectNormal ) * q );
  vec3 transformed = rp + off + sk * aS; vT = normalize( ( modelViewMatrix * vec4( tan, 0. ) ).xyz ); vU = aU; vH = aH;`;
-const DYE_F = `bool tp = vH.w > 2.5 ? vH.y < .27 : vH.w > 1.5; float dm = tp ? uDye.x : uDye.y; vec3 c0 = tp ? uT0 : uD0, c1 = tp ? uT1 : uD1, c2 = tp ? uT2 : uD2, hb; float zn = vH.w > 2.5 ? vH.y : clamp( vH.x * .8 + vH.z * .2, 0., 1. ); if ( dm > 2.5 ) hb = clamp( abs( fract( zn * .85 + vec3( 1., .667, .333 ) ) * 6. - 3. ) - 1., 0., 1. ) * .8 + .03; else if ( dm > 1.5 ) hb = zn < .34 ? c0 : zn < .67 ? c1 : c2; else if ( dm > .5 ) hb = mix( c0, c1, smoothstep( .22, .70, vH.x + ( vH.z - .5 ) * .2 ) ); else hb = mix( c0, c1, clamp( vH.x * .75 + ( vH.z - .5 ) * .5, 0., 1. ) );`;
+const DYE_F = `bool tp = vH.w > 2.5 ? vH.y < .27 : vH.w > 1.5; float dm = tp ? uDye.x : uDye.y; vec3 c0 = tp ? uT0 : uD0, c1 = tp ? uT1 : uD1, c2 = tp ? uT2 : uD2, hb; bool tl_ = vH.w < 2.5 && ! tp; float zn = vH.w > 2.5 ? vH.y : clamp( vH.x * .8 + vH.z * .2, 0., 1. ); if ( dm > 3.5 ) hb = tl_ ? mix( c1, c0, smoothstep( .15, .5, vH.x + vH.z * .2 ) ) : mix( c0, c1, smoothstep( .44, .56, abs( fract( zn * 8.5 + vH.x * .10 ) - .5 ) * 2. ) * smoothstep( 1.05, .75, vH.x ) ); else if ( dm > 2.5 ) hb = clamp( abs( fract( zn * .85 + vec3( 1., .667, .333 ) ) * 6. - 3. ) - 1., 0., 1. ) * .8 + .03; else if ( dm > 1.5 ) hb = zn < .34 ? c0 : zn < .67 ? c1 : c2; else if ( dm > .5 ) hb = mix( c0, c1, smoothstep( .22, .70, vH.x + ( vH.z - .5 ) * .2 ) ); else hb = mix( c0, c1, clamp( vH.x * .75 + ( vH.z - .5 ) * .5, 0., 1. ) );`;
 const HAIR_U = 'uniform vec3 uRoot, uTip, uD0, uD1, uD2, uT0, uT1, uT2; uniform vec2 uDye; uniform float uWet;';
 const HAIR_LIGHT = `
  void RE_Direct_Hair( const in IncidentLight directLight, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 CN, const in PhysicalMaterial material, inout ReflectedLight r ) {
@@ -309,23 +310,26 @@ export async function create(ctx) {
   // kiểu tóc dựng khi có con cần tới, dùng chung cho mọi con
   const styled = new Map(), styleGeo = (top, w, l) => { const [s, h, t, n] = top ? [w.hair || 0, w.ht, w.tt, w.nt] : [w.mane || 0, w.hm, w.tm, w.nm], fit = w.fit, key = [top, s, h, t, n, l, fit.key].join('|'); let g = styled.get(key);
     if (g) styled.delete(key); else { g = buildLocks({ S: skull, push, top, style: s, h: h ?? 1, th: t ?? 1, n: n ?? 1, lod: l, fit }); g.boundingSphere = sphere; } styled.set(key, g);
-    if (styled.size > 90) for (const [k, q] of styled) if (!horses.some((H) => H.sty.geometry === q || H.sty2.geometry === q) && q !== g) { q.dispose(); styled.delete(k); if (styled.size <= 60) break; } return g; };
+    if (styled.size > 90) for (const [k, q] of styled) if (!all.some((H) => H.sty.geometry === q || H.sty2.geometry === q) && q !== g) { q.dispose(); styled.delete(k); if (styled.size <= 60) break; } return g; };
   const tNoise = noiseTex(), tHair = strandTex(), tLock = strandTex(); tLock.wrapS = THREE.RepeatWrapping; const tNum = numberTex(), v3 = (h) => { const c = new THREE.Color(h); return new THREE.Vector3(c.r, c.g, c.b); };
   const shared = { uNoise: { value: tNoise }, uNum: { value: tNum }, uTime: U.uTime, uWet: U.uWet, uSunColor: U.uSunColor };
   let quality = ctx.quality ?? 1, frame = 0; const v = new THREE.Vector3();
 
   const ink = createInk(ctx.quality ?? 1);
-  const horses = Array.from({ length: N }, (_, i) => {
-    const c = COATS[i], s = SILKS[i], root = new THREE.Group(); root.name = 'horse' + i; root.rotation.order = 'YXZ'; group.add(root);
+  const mkHorse = (i, parent) => {
+    const c = COATS[i], s = SILKS[i], root = new THREE.Group(); root.name = 'horse' + i; root.rotation.order = 'YXZ'; parent?.add(root);
     const un = { ...shared, uEmber: { value: 1 }, uSpd: { value: 0 }, uBob: { value: 0 }, uBreath: { value: 0 }, uMud: { value: 0 }, uGust: { value: new THREE.Vector3() }, uSway: { value: new THREE.Vector3() }, uHair: { value: 1 }, uP: { value: new THREE.Vector4(c.pa, i % 3 === 0 ? 1 : .8, .25, .4) }, uSock: { value: new THREE.Vector4(...c.socks) }, uX: { value: new THREE.Vector4(c.dap, c.roan || 0, c.face, .45) },
-      uK: { value: [v3(c.b), v3(c.d), v3(c.l), v3(c.pt), v3(c.mz), v3(c.m), v3(c.mt), v3(0)] }, uRoot: { value: v3(c.m) }, uTip: { value: v3(c.mt) }, uD0: { value: v3(c.m) }, uD1: { value: v3(c.mt) }, uD2: { value: v3(c.mt) }, uT0: { value: v3(c.m) }, uT1: { value: v3(c.mt) }, uT2: { value: v3(c.mt) }, uDye: { value: new THREE.Vector2() }, uShadow: { value: new THREE.Vector4() }, uBlush: { value: new THREE.Vector4() }, uLip: { value: new THREE.Vector4() }, uCloth: { value: new THREE.Vector4() }, uInk: { value: ink.blank }, uInkFx: { value: new THREE.Vector4() }, uFx: { value: new THREE.Vector3() }, ...Object.fromEntries(['uShadow2', 'uLip2', 'uHoofA', 'uHoofB', 'uWrapA', 'uWrapB', 'uEyeL', 'uEyeR'].map((k) => [k, { value: new THREE.Vector4() }])), uA: { value: v3(s.a) }, uB: { value: v3(s.b) }, uCc: { value: v3(s.c) }, uKind: { value: new THREE.Vector2(s.k, i) }, uPaint: { value: new THREE.Vector3() } };
+      uK: { value: [v3(c.b), v3(c.d), v3(c.l), v3(c.pt), v3(c.mz), v3(c.m), v3(c.mt), v3(0)] }, uRoot: { value: v3(c.m) }, uTip: { value: v3(c.mt) }, uD0: { value: v3(c.m) }, uD1: { value: v3(c.mt) }, uD2: { value: v3(c.mt) }, uT0: { value: v3(c.m) }, uT1: { value: v3(c.mt) }, uT2: { value: v3(c.mt) }, uDye: { value: new THREE.Vector2() }, uShadow: { value: new THREE.Vector4() }, uBlush: { value: new THREE.Vector4() }, uLip: { value: new THREE.Vector4() }, uCloth: { value: new THREE.Vector4() }, uInk: { value: ink.blank }, uInkFx: { value: new THREE.Vector4() }, uFx: { value: new THREE.Vector3() }, ...Object.fromEntries(['uBr', 'uBrA', 'uBrB', 'uBrM', 'uShadow2', 'uLip2', 'uHoofA', 'uHoofB', 'uWrapA', 'uWrapB', 'uEyeL', 'uEyeR'].map((k) => [k, { value: new THREE.Vector4() }])), uA: { value: v3(s.a) }, uB: { value: v3(s.b) }, uCc: { value: v3(s.c) }, uKind: { value: new THREE.Vector2(s.k, i) }, uPaint: { value: new THREE.Vector3() } };
     const mb = patch(new THREE.MeshStandardMaterial({ name: 'coat' }), un, 'coat'), mr = patch(new THREE.MeshStandardMaterial({ name: 'decor', side: THREE.DoubleSide }), un, 'decor'), [mh, md] = hairMat(un, tHair), [ml, mld] = lockMat(un, tLock);
     const skel = new THREE.Skeleton(bones.map(() => new THREE.Bone()), bones.map(() => new THREE.Matrix4())); skel.update = () => {}; skel.computeBoneTexture();
     const mk = (g, m) => { const o = new THREE.SkinnedMesh(g, m); o.bindMode = THREE.DetachedBindMode; o.bind(skel, new THREE.Matrix4()); o.boundingSphere = sphere; o.computeBoundingSphere = () => {}; root.add(o); return o; };
     const body = mk(gBody, mb), tack = mk(decor.empty, mr), hair = mk(gHair[0], mh), sty = mk(gHair[0], ml), sty2 = mk(gHair[0], ml); for (const m of [sty, sty2]) { m.visible = false; m.receiveShadow = true; m.customDepthMaterial = mld; } body.castShadow = body.receiveShadow = tack.receiveShadow = hair.receiveShadow = true; hair.customDepthMaterial = md;
-    return { i, name: c.name, coat: c, silk: s, root, body, tack, hair, sty, sty2, styN: false, styT: false, un, skel, wear: null, pose: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, vd: 0, strides: 0, h: 0, state: 'stall', stumble: 0, burst: 0 }, L: new Float32Array(NB * 10), M: new Float64Array(NB * 12),
+    return { i, mk, name: c.name, coat: c, silk: s, root, body, tack, hair, sty, sty2, styN: false, styT: false, un, skel, wear: null, pose: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, vd: 0, strides: 0, h: 0, state: 'stall', stumble: 0, burst: 0 }, L: new Float32Array(NB * 10), M: new Float64Array(NB * 12),
       idle: i * .41, roll: 0, burst: 0, hPrev: 0, vy: 0, vy0: 1, air: 0, turn: 0, stum: 0, py: 0, film: null, lod: -1, seen: false, vPrev: 0, acc: 0, g: 0, tail: [0, 0, 0, 0], sway: [0, 0, 0, 0], jaw: 0, on: [false, false, false, false], look: 0 };
-  });
+  };
+  const horses = Array.from({ length: N }, (_, i) => mkHorse(i, group)), all = [...horses];
+  /** Bộ khung đứng yên ở tư thế gốc, không thuộc đoàn đua: để bày từng món đồ riêng (showcase.js). */
+  const rig = () => { const H = mkHorse(0), O = H.skel.boneMatrices; for (let b = 0; b < NB; b++) for (let e = 0; e < 4; e++) O[b * 16 + e * 5] = 1; H.skel.boneTexture.needsUpdate = true; H.lod = 1; H.hair.geometry = gHair[1]; H.un.uP.value.z = .1; all.push(H); return H; };
 
   // ---------- trộn clip theo từng xương (vị trí, xoay, co giãn)
   let accW = 0; const sample = (H, name, u, w) => {
@@ -407,19 +411,23 @@ export async function create(ctx) {
   const restyle = (H, l) => { if (H.styN) H.sty.geometry = styleGeo(false, H.wear, l); if (H.styT) H.sty2.geometry = styleGeo(true, H.wear, l); };
   const lin = (x) => Array.isArray(x) ? new THREE.Vector3(...x) : v3(x);
   /** màu nhuộm: số trong danh mục, hoặc chuỗi "#chân,#ngọn" tự chọn */
-  const dyeOf = (v, c) => { if (typeof v === 'string') { const [a, b] = v.split(','); return [1, v3(a), v3(b), v3(b)]; } const d = DYE_COLORS[v || 0]; return d ? [d[0], lin(d[1]), lin(d[2]), lin(d[3] || d[2])] : [0, v3(c.m), v3(c.mt), v3(c.mt)]; };
+  const dyeOf = (v, c, md) => { if (!v && md) return [md[0], lin(md[1]), lin(md[2]), lin(md[3] || md[2])]; if (typeof v === 'string') { const [a, b] = v.split(','); return [1, v3(a), v3(b), v3(b)]; } const d = DYE_COLORS[v || 0]; return d ? [d[0], lin(d[1]), lin(d[2]), lin(d[3] || d[2])] : [0, v3(c.m), v3(c.mt), v3(c.mt)]; };
   /** Mặc đồ: o = {back, head, neck, mane, paint, wrap, hair, dye, mdye, skin, …, a, b, c} */
-  function wear(i, o) { const H = horses[i], w = H.wear = { ...(H.wear || wearDefault(i, SILKS[i])), ...o }, u = H.un, c = H.coat; u.uA.value.copy(v3(w.a)); u.uB.value.copy(v3(w.b)); u.uCc.value.copy(v3(w.c));
+  function wear(i, o) { const H = horses[i]; return outfit(H, { ...(H.wear || wearDefault(i, SILKS[i])), ...o }); }
+  /** Mặc trọn bộ w cho một con (hoặc khung trưng bày). */
+  function outfit(H, w) { H.wear = w; const u = H.un, br = breedOf(w), c = br ? br.c : H.coat; u.uA.value.copy(v3(w.a)); u.uB.value.copy(v3(w.b)); u.uCc.value.copy(v3(w.c));
     w.fit = hairFit(w); H.styN = !bald(false, w.mane || 0) && !w.fit.noMane; H.styT = !bald(true, w.hair || 0) && !w.fit.noTop;
-    const inked = ink.get(w.paint, w.sticker, w.ink || null, w.free, w.rev), V4 = (n, hex, q) => { const c = new THREE.Color(hex ?? 0); u[n].value.set(c.r, c.g, c.b, q); }; u.uInk.value = inked?.map || ink.blank; u.uInkFx.value.set(...(inked?.fx || [0, 0, 0, 0])); ink.trim(new Set(horses.map((x) => x.un.uInk.value))); u.uPaint.value.set(inked ? 1 : 0, w.wrap, H.styN ? 0 : 1);
+    const inked = ink.get(w.paint, w.sticker, w.ink || null, w.free, w.rev), V4 = (n, hex, q) => { const c = new THREE.Color(hex ?? 0); u[n].value.set(c.r, c.g, c.b, q); }; u.uInk.value = inked?.map || ink.blank; u.uInkFx.value.set(...(inked?.fx || [0, 0, 0, 0])); ink.trim(new Set(all.map((x) => x.un.uInk.value))); u.uPaint.value.set(inked ? 1 : 0, w.wrap, H.styN ? 0 : 1);
     const hf = HOOF[(w.hoof || 0) - 1]?.[2]; if (hf) { V4('uHoofA', hf[0], hf[2] || 0); V4('uHoofB', hf[1], hf[3]); } else u.uHoofA.value.w = -1; const wr = WRAP[(w.wrap || 0) - 1]?.[2]; V4('uWrapA', wr ? wr[0] : w.a, wr?.[2] || 0); V4('uWrapB', wr ? wr[1] : w.b, 1);
-    const ey = EYE[(w.eye || 0) - 1]?.[2]; if (ey) { V4('uEyeL', ey.l[0], ey.l[1]); V4('uEyeR', ey.r[0], ey.r[1]); } else u.uEyeL.value.w = u.uEyeR.value.w = -1; u.uHair.value = 1;
-    H.tack.geometry = decor.build(w); H.tack.visible = H.tack.geometry !== decor.empty; { const A = !w.armor, tv = A && w.top && TOP[w.top - 5]?.[2].cut === 'vest', ps = A && w.pants && PANTS[w.pants - 4]?.[2].cut === 'short'; u.uCloth.value.set(A && w.top && !tv ? 1 : 0, A && w.pants && !ps ? 1 : 0, tv ? 1 : 0, ps ? 1 : 0); } decor.trim(new Set(horses.map((x) => x.tack.geometry))); restyle(H, H.lod || 0); H.sty.visible = H.styN; H.sty2.visible = H.styT;
+    const ey = EYE[(w.eye || 0) - 1]?.[2]; if (!ey && br?.eye) { V4('uEyeL', ...br.eye); V4('uEyeR', ...br.eye); } else if (ey) { V4('uEyeL', ey.l[0], ey.l[1]); V4('uEyeR', ey.r[0], ey.r[1]); } else u.uEyeL.value.w = u.uEyeR.value.w = -1; u.uHair.value = 1;
+    H.tack.geometry = decor.build(w); H.tack.visible = H.tack.geometry !== decor.empty; { const A = !w.armor, tv = A && w.top && TOP[w.top - 5]?.[2].cut === 'vest', ps = A && w.pants && PANTS[w.pants - 4]?.[2].cut === 'short'; u.uCloth.value.set(A && w.top && !tv ? 1 : 0, A && w.pants && !ps ? 1 : 0, tv ? 1 : 0, ps ? 1 : 0); } decor.trim(new Set(all.map((x) => x.tack.geometry))); restyle(H, H.lod || 0); H.sty.visible = H.styN; H.sty2.visible = H.styT;
     // thuốc nhuộm thay màu tóc mái, bờm gốc, đuôi, bím và sợi
-    const T = dyeOf(w.dye, c), M = dyeOf(w.mdye, c); u.uDye.value.set(T[0], M[0]); u.uT0.value.copy(T[1]); u.uT1.value.copy(T[2]); u.uT2.value.copy(T[3]); u.uD0.value.copy(M[1]); u.uD1.value.copy(M[2]); u.uD2.value.copy(M[3]); u.uRoot.value.copy(M[1]); u.uTip.value.copy(M[2]); u.uK.value[5].copy(M[0] === 3 ? v3('#c0306a') : M[1]); u.uK.value[6].copy(M[0] === 3 ? v3('#3060c0') : M[2]);
+    const T = dyeOf(w.dye, c, br?.md), M = dyeOf(w.mdye, c, br?.md); u.uDye.value.set(T[0], M[0]); u.uT0.value.copy(T[1]); u.uT1.value.copy(T[2]); u.uT2.value.copy(T[3]); u.uD0.value.copy(M[1]); u.uD1.value.copy(M[2]); u.uD2.value.copy(M[3]); u.uRoot.value.copy(M[1]); u.uTip.value.copy(M[2]); u.uK.value[5].copy(M[0] >= 3 && M[0] < 3.5 ? v3('#c0306a') : M[1]); u.uK.value[6].copy(M[0] === 3 ? v3('#3060c0') : M[2]);
     // màu da (lông) tự chọn: suy ra sẫm lưng, sáng bụng, sẫm chân từ một màu
     const skin = typeof w.skin === 'string' ? new THREE.Color(w.skin) : null, k = (col, q = 1) => new THREE.Vector3(col.r * q, col.g * q, col.b * q);
     u.uK.value[0].copy(skin ? k(skin) : v3(c.b)); u.uK.value[1].copy(skin ? k(skin, .62) : v3(c.d)); u.uK.value[2].copy(skin ? k(skin.clone().lerp(new THREE.Color(1, 1, 1), .18)) : v3(c.l)); u.uK.value[3].copy(skin ? k(skin, .42) : v3(c.pt));
+    // giống: mõm, tất chân, đốm, hoa văn, chất liệu
+    u.uK.value[4].copy(v3(c.mz)); u.uSock.value.set(...c.socks); u.uX.value.set(c.dap, c.roan || 0, c.face, .45); u.uP.value.x = c.pa; { const p = br?.p || [0, 1, 0]; u.uBr.value.set(p[0], p[1], p[2], H.i * .37); V4('uBrA', br?.a, br?.em || 0); V4('uBrB', br?.e, br?.sheen || 0); u.uBrM.value.set(br?.metal || 0, br?.rough || 0, br?.rim || 0, br?.bare || 0); }
     // trang điểm: rgb + độ đậm
     const sh = SHADOW[(w.shadow || 0) - 1], bl = BLUSH[(w.blush || 0) - 1], lp = LIP[(w.lip || 0) - 1]; V4('uShadow', sh?.[2], sh ? 1 : 0); V4('uShadow2', sh?.[4], sh?.[3] || 0); V4('uBlush', bl?.[2], bl ? 1 : 0); V4('uLip', lp?.[2], lp ? 1 : 0); V4('uLip2', lp?.[4], lp?.[3] || 0); u.uFx.value.set(bl?.[3] || 0, hf?.[4] || 0, ey?.scar || 0);
     return w; }
@@ -453,5 +461,5 @@ export async function create(ctx) {
   for (let i = 0; i < N; i++) wear(i, {}); lods(); for (const H of horses) solveHorse(H, 0); contacts.length = 0;
   /** Vẽ tiếp nét cọ L (từ điểm from) lên hình xăm con i đang mang. */
   const draw = (i, L, from) => { const m = horses[i].un.uInk.value; if (m !== ink.blank) ink.add(m, L, from); };
-  return { group, draw, update, settle, setQuality, setPose, play, point, hoof, wear, horses, contacts, foot, PH, clips: Object.fromEntries(Object.entries(clips).map(([k, c]) => [k, c.dur])), stats: () => ({ tris: horses.reduce((a, H) => a + (H.body.geometry.index.count + (H.tack.geometry.index?.count || 0) + H.hair.geometry.index.count) / 3, 0), lods: horses.map((H) => H.lod).join('') }) };
+  return { group, rig, outfit, body: gBody, ink, draw, update, settle, setQuality, setPose, play, point, hoof, wear, horses, contacts, foot, PH, clips: Object.fromEntries(Object.entries(clips).map(([k, c]) => [k, c.dur])), stats: () => ({ tris: horses.reduce((a, H) => a + (H.body.geometry.index.count + (H.tack.geometry.index?.count || 0) + H.hair.geometry.index.count) / 3, 0), lods: horses.map((H) => H.lod).join('') }) };
 }

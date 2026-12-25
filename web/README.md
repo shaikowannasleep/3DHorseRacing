@@ -31,9 +31,12 @@ Ngựa tự đua như bản Unity gốc: 12 con, 2.000 m, tất cả đều về
 | `native/` | Vật lý và AI bằng C++, biên dịch sang WASM (`npm run wasm`), kiểm thử `node native/test.mjs` |
 | `src/horse.js`, `src/decor.js` | Ngựa Unity gốc với lớp da mới, khoá móng xuống đất, lò xo đuôi và đồ trang trí |
 | `src/hair.js`, `src/smooth.js` | Tóc và bờm từng lọn khối có số đo thật (cm, mm, số lọn); làm mịn lưới da mà giữ nguyên đỉnh gốc |
-| `src/gear/` | Khoảng 700 món đồ chia sáu bậc màu: `data.js` là bảng món, `build.js` dựng khối, `glsl.js` là chất liệu và hoa văn; phụ kiện 3D dựng bằng sculta từ `models/gear.mjs` |
+| `src/gear/` | Hơn 700 món đồ chia sáu bậc màu: `data.js` là bảng món, `build.js` dựng khối, `glsl.js` là chất liệu và hoa văn; phụ kiện 3D dựng bằng sculta từ `models/gear.mjs` |
 | `src/tattoo.js`, `src/brush.js` | Hình xăm và cọ vẽ tay, vẽ thẳng vào texture da nên ăn theo cơ, lông và ánh sáng |
 | `src/gacha.js` | Rương Bão: 999 rương, tỉ lệ sáu bậc, cảnh gọi sét mở rương |
+| `src/showcase.js` | Bày từng món rời khỏi con ngựa trong rương: mũ, túi, móng, tóc, đồ trang điểm đứng riêng, tự canh vừa khung hình |
+| `src/breeds.js` | 57 giống ngựa (vằn, một sừng, ô, bạch, thiên mã…): màu lông GLSL, bờm, sừng, cánh. Chỉ thêm vào cuối danh sách vì bản lưu ghi theo số thứ tự |
+| `src/pace.js` | Tự chỉnh độ nét theo máy: giữ nét khi đứng yên, hạ dần khi đua nếu máy yếu, nhận ra chế độ tiết kiệm pin 30 hình/giây |
 | `src/tailor.js`, `src/wardrobe.js` | Quần áo cắt từ da ngựa, mang cùng trọng số xương nên không hở khi chạy |
 | `src/studio.js`, `src/photo.js` | Phòng chụp bản vẽ, quay video; máy ảnh tự do dùng được cả giữa cuộc đua (phím P) |
 | `src/world.js`, `src/atmosphere.js`, `src/fx.js`, `src/prints.js` | Thời tiết, gió, trời, bụi, bùn, mưa, dấu móng |

@@ -14,10 +14,12 @@ import { PAT_F, GEAR_F } from './gear/glsl.js';
 import { PAINTS, FACES } from './tattoo.js';
 import gearBytes from '../public/models/gear.glb';
 import { createTailor } from './tailor.js';
+import { BREEDS, breedOf } from './breeds.js';
 const HAIR_TIER = (i) => (i < 6 ? 0 : i < 14 ? 1 : i < 20 ? 2 : i < 25 ? 3 : i < 28 ? 4 : 5), DYE_TIER = (i) => (i < 6 ? 0 : i < 10 ? 1 : i === 10 ? 4 : i < 18 ? 1 : i < 24 ? 2 : i < 28 ? 3 : 5);
 const none = (n, L) => [n, ...L.map((r) => r[0])], tiers = (...L) => [0, ...L.flat().map((r) => (Array.isArray(r) ? r[1] : r))];
 /** [khoá, tên nhóm, tên từng món, bậc từng món] */
 export const CATALOG = [
+  ['breed', 'Giống ngựa', ['Giống gốc', ...BREEDS.map((b) => b.n)], [0, ...BREEDS.map((b) => b.t)]],
   ['armor', 'Giáp toàn thân', none('Không mặc', G.ARMOR), tiers(G.ARMOR)],
   ['back', 'Trên lưng', none('Để trần', G.BACK), tiers(G.BACK)], ['head', 'Trên đầu', none('Để trần', G.HEAD), tiers(G.HEAD)], ['neck', 'Quanh cổ', none('Để trần', G.NECK), tiers(G.NECK)], ['bridle', 'Dây cương', none('Để trần', G.BRIDLE), tiers(G.BRIDLE)],
   ['top', 'Áo', ['Không', 'Khoác da đen', 'Hoodie màu đội', 'Monogram VB', 'Phao hồng', ...G.TOP.map((r) => r[0])], tiers([1, 0, 2, 2], G.TOP)], ['pants', 'Quần', ['Không', 'Bò xanh', 'Bò đen', 'Bò rách gối', ...G.PANTS.map((r) => r[0])], tiers([0, 0, 1], G.PANTS)],
@@ -31,9 +33,9 @@ const find = (k, name) => { const i = CATALOG.find((c) => c[0] === k)[2].indexOf
 /** Bộ sẵn: [tên, bậc, {nhóm: số món}] */
 export const SETS = G.SETS.map(([n, t, o]) => [n, t, Object.fromEntries(Object.entries(o).map(([k, v]) => [k, find(k, v)]))]);
 /** 12 con ngựa đua: mỗi con một cá tính, có con chột, có con mặc giáp */
-const LOOKS = [{ back: 4, bridle: 1, mane: 4, wrap: 1, hair: 1, dye: 6, neck: 5 }, { set: 'Chột lang thang' }, { back: 3, head: 1, bridle: 11, mane: 6, hair: 3, dye: 1, mask: 0, eye: 16 }, { set: 'Hiệp sĩ toàn giáp' }, { head: 18, neck: 3, mane: 5, hair: 2, dye: 2, bridle: 15, paint: 6 }, { back: 5, bridle: 13, neck: 30, mane: 1, wrap: 1, mask: 12 }, { paint: 1, mane: 7, hair: 4, dye: 4, neck: 42, bridle: 10, hoof: 29 }, { set: 'Độc nhãn cướp biển' }, { neck: 1, mane: 8, wrap: 1, hair: 5, dye: 3, mask: 2, back: 18 }, { set: 'Tướng quân Đại Việt' }, { back: 21, head: 17, mane: 9, paint: 13, hair: 6, bridle: 19, neck: 34 }, { back: 4, head: 4, bridle: 13, mane: 6, wrap: 1, hair: 3, dye: 2, neck: 33 }];
+const LOOKS = [{ breed: 'Ngựa khoang nâu trắng', back: 4, bridle: 1, mane: 2, hair: 1, neck: 5 }, { breed: 'Ngựa ô Friesian', set: 'Chột lang thang' }, { breed: 'Ngựa một sừng trắng', bridle: 11, neck: 9, mane: 26, hair: 29 }, { breed: 'Ngựa kéo Clydesdale', set: 'Hiệp sĩ toàn giáp' }, { breed: 'Ngựa Akhal-Teke ánh kim', head: 18, neck: 3, mane: 5, hair: 2, bridle: 15 }, { breed: 'Ngựa hồng', back: 5, bridle: 13, neck: 30, mane: 1, wrap: 1, mask: 12 }, { breed: 'Ngựa băng', mane: 17, hair: 4, neck: 42 }, { breed: 'Ngựa hoang Mông Cổ', set: 'Độc nhãn cướp biển' }, { breed: 'Ngựa vện', neck: 1, mane: 8, hair: 5, dye: 3, mask: 2 }, { breed: 'Ngựa xích thố', set: 'Tướng quân Đại Việt' }, { breed: 'Ngựa vằn đồng cỏ', mane: 9, hair: 19, bridle: 19 }, { breed: 'Ngựa lửa địa ngục', mane: 1, hair: 3, neck: 33 }];
 /** Bộ đồ có sẵn của con i, màu lấy theo màu đội. Món không có trong bảng thì để trống. */
-export const wearDefault = (i, s) => { const L = LOOKS[i % 12], S = L.set ? SETS.find((x) => x[0] === L.set)[2] : L, o = Object.fromEntries(CATALOG.map(([k]) => [k, S[k] || 0])); return { ...o, mdye: S.mdye ?? o.dye, ink: 0, skin: 0, ht: 1, hm: 1, tt: 1, tm: 1, nt: 1, nm: 1, a: s.a, b: s.b, c: s.c }; };
+export const wearDefault = (i, s) => { const L = LOOKS[i % 12], S = L.set ? SETS.find((x) => x[0] === L.set)[2] : L, o = Object.fromEntries(CATALOG.map(([k]) => [k, S[k] || 0])); o.breed = find('breed', L.breed); return { ...o, mdye: S.mdye ?? o.dye, ink: 0, skin: 0, ht: 1, hm: 1, tt: 1, tm: 1, nt: 1, nm: 1, a: s.a, b: s.b, c: s.c }; };
 
 const M = { cloth: 0, leather: 1, fleece: 2, steel: 3, brass: 4, silk: 5, feather: 6, petal: 7, leaf: 8, glass: 9, strap: 10, petal2: 11, hair: 12, spider: 13, bat: 14, lash: 15, lashP: 16, sole: 17, sneaker: 18, boot: 19, patent: 20, denim: 21, denimK: 22, leatherK: 23, hoodie: 24, mono: 25, puffer: 26, quilt: 27, pinkbag: 28, rib: 29 };
 export const DECOR_V = `
@@ -46,6 +48,11 @@ export const DECOR_F = `
  #define FIT_S0 ${FIT.s0.toFixed(3)}
  #define FIT_S1 ${FIT.s1.toFixed(3)}
  uniform vec3 uA, uB, uCc, uRoot, uTip; uniform vec2 uKind; uniform sampler2D uNum; float gKill = 0.;
+
+#ifndef SF
+#define SF
+ float sf( float x ) { return sin( x ) * smoothstep( 2.4, .9, fwidth( x ) ); }   // sóng mịn quá cỡ điểm ảnh thì tắt dần, khỏi nổi vân nhiễu
+#endif
  float ln( float d, float w ) { float e = max( fwidth( d ), 1e-5 ); return 1. - smoothstep( w - e, w + e, abs( d ) ); }
  // khoảng cách gần đúng tới con dơi (x ngang, y lên), rộng 2 đơn vị
  float batShape( vec2 q ) { q.x = abs( q.x ); float d = ( length( q / vec2( 1., .56 ) ) - 1. ) * .56; d = max( d, .30 - length( ( q - vec2( .46, -.56 ) ) / vec2( 1.15, 1. ) ) ); d = max( d, .24 - length( q - vec2( .0, -.70 ) ) ); d = max( d, .27 - length( ( q - vec2( .40, .58 ) ) / vec2( 1., .9 ) ) ); float ear = max( abs( q.x - .085 ) * 2.2 + ( q.y - .48 ), -q.y ); return min( d, ear ); }
@@ -63,7 +70,7 @@ export const DECOR_MAIN = `
   float x = uvq.x, y = abs( uvq.y ), e = uvq.z, big = uvq.w; float hem = 0.;
   float m = motif( uKind.x, x + .02, y ); col = mix( uA, uB, m * ( big > .5 ? 1. : .0 ) ); float tr = e - hem; col = mix( col, uB, st( .034 - tr ) ); if ( big > .5 ) { float g = st( .010 - abs( tr - .042 ) ); col = mix( col, vec3( .80, .52, .20 ), g ); metal = g; rough = mix( .7, .35, g ); }
   if ( big < .5 ) { vec2 q = vec2( ( x - .05 ) * sign( uvq.y ) * -1. / .30 + .5, ( y - .22 ) / .24 ); if ( q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1. ) { float nm = texture2D( uNum, ( q + vec2( mod( uKind.y, 4. ), floor( uKind.y / 4. ) ) ) / vec2( 4., 3. ) ).r; col = mix( col, uB, nm ); } }
-  float wv = sin( x * 900. ) * sin( y * 900. ); hgt = n3.g * .0006 + wv * .00015 + ( n1.r - .5 ) * .004 * big; rough = max( rough, .7 - .2 * big ) * ( 1. - metal ) + rough * metal; col *= ( .86 + .24 * n2.r ); shine = .8; if ( ! gl_FrontFacing ) col *= .45; }
+  float wv = sf( x * 900. ) * sf( y * 900. ); hgt = n3.g * .0006 + wv * .00015 + ( n1.r - .5 ) * .004 * big; rough = max( rough, .7 - .2 * big ) * ( 1. - metal ) + rough * metal; col *= ( .86 + .24 * n2.r ); shine = .8; if ( ! gl_FrontFacing ) col *= .45; }
  else if ( id == 1. ) { col = vec3( .080, .036, .016 ) * ( .7 + .6 * n2.r ); rough = .34 + .2 * n1.r; hgt = n3.r * .0008; }
  else if ( id == 2. ) { col = mix( vec3( .60, .57, .50 ), uA, .10 ) * ( .7 + .5 * n3.g ); rough = 1.; hgt = n3.g * .004; }
  else if ( id == 3. ) { col = vec3( .62, .61, .60 ); metal = 1.; rough = .24; }
@@ -75,7 +82,7 @@ export const DECOR_MAIN = `
  else if ( id == 9. ) { float fz = pow( clamp( dot( normal, normalize( vViewPosition ) ), 0., 1. ), 1.6 ), fl = texture2D( uNoise, vec2( atan( p.x, p.z ) * .32, p.y * .3 - uTime * .55 ) ).r; float core = smoothstep( .45, 1.1, fl * .5 + fz * .85 ); emi = mix( vec3( 1., .13, .01 ), vec3( 1., .36, .06 ), core ) * ( .8 + 3.4 * core * core ) * uEmber; col = vec3( .02, .012, .008 ); rough = .08; }
  else if ( id == 10. ) { float e = min( uvq.y, 1. - uvq.y ); col = vec3( .060, .026, .012 ) * ( .7 + .6 * n2.r ); rough = .38; hgt = smoothstep( 0., .12, e ) * .0012 + n3.r * .0003; float sti = step( abs( e - .16 ), .035 ) * step( .5, fract( uvq.x * 90. ) ); col = mix( col, vec3( .42, .33, .22 ), sti * .7 ); }
  else if ( id == 13. || id == 14. ) { // mũ trùm: uvq = ( dọc sống mũi, vòng quanh từ đỉnh, lệch so với mắt theo hai chiều ); x < -.5 là tai
-  float s = uvq.x, a = uvq.y, weave = sin( p.x * 1900. ) * sin( p.y * 1900. + p.z * 700. ); bool ear = s < -.5; vec2 e = uvq.zw;
+  float s = uvq.x, a = uvq.y, weave = sf( p.x * 1900. ) * sf( p.y * 1900. + p.z * 700. ); bool ear = s < -.5; vec2 e = uvq.zw;
   if ( id == 13. ) { col = vec3( .46, .008, .012 ) * ( .9 + .2 * n2.r );
    vec2 c = vec2( a, s - .10 ); float d = length( c ), an = atan( c.x, c.y ), k = an / .392699, sag = sin( fract( k ) * 3.14159 );
    float spoke = ( fract( k + .5 ) - .5 ) * .392699 * d, q = d + .010 * sag, ring = ( fract( q / .042 ) - .5 ) * .042; float web = max( ln( spoke, .0017 ), ln( abs( ring ) - .021, .0015 ) );
@@ -83,13 +90,13 @@ export const DECOR_MAIN = `
    col = mix( col, vec3( .012, .006, .008 ), web * .95 ); hgt = web * .0016 + weave * .0001; rough = .5; shine = .9;
    if ( ! ear ) { // tròng trắng hình giọt nước, viền đen dày, chếch xuống sống mũi
     vec2 r = mat2( .82, .57, -.57, .82 ) * vec2( e.x, e.y ); float sd = length( r / vec2( .066, .040 * ( 1. - .45 * clamp( r.x / .066, -1., 1. ) ) ) ) - 1.;
-    float rim = 1. - smoothstep( .36, .40, sd ), lens = 1. - smoothstep( -.02, .02, sd ); col = mix( col, vec3( .006 ), rim ); vec3 lc = vec3( .78, .80, .84 ) * ( .86 + .14 * ( sin( r.x * 1100. ) * sin( r.y * 1100. ) * .5 + .5 ) ); col = mix( col, lc, lens ); rough = mix( rough, .22, lens ); hgt = mix( hgt, .003, rim - lens ); } }
+    float rim = 1. - smoothstep( .36, .40, sd ), lens = 1. - smoothstep( -.02, .02, sd ); col = mix( col, vec3( .006 ), rim ); vec3 lc = vec3( .78, .80, .84 ) * ( .86 + .14 * ( sf( r.x * 1100. ) * sf( r.y * 1100. ) * .5 + .5 ) ); col = mix( col, lc, lens ); rough = mix( rough, .22, lens ); hgt = mix( hgt, .003, rim - lens ); } }
   else { col = vec3( .016, .018, .026 ) * ( .8 + .5 * n2.r ); rough = .42 + .2 * n1.r; hgt = n3.r * .0005 + weave * .0001; shine = 1.3;
    if ( ! ear ) { vec2 r = mat2( .87, -.50, .50, .87 ) * vec2( e.x, e.y ); float sd = length( r / vec2( .036, .021 * ( 1. - .5 * abs( r.x / .036 ) ) + .002 ) ) - 1.; if ( sd < 0. ) gKill = 1.; float rim = 1. - smoothstep( .30, .40, sd ); col = mix( col, vec3( .75, .76, .80 ) * step( sd, .42 ), rim * step( .0, sd ) );
     vec2 b = vec2( a, .045 - s ); float oval = length( b / vec2( .070, .046 ) ) - 1.; float y = 1. - smoothstep( -.03, .03, oval ); col = mix( col, vec3( .93, .66, .02 ), y ); float bat = 1. - smoothstep( -.03, .03, batShape( b / .060 ) ); col = mix( col, vec3( .006 ), bat * y ); col = mix( col, vec3( .006 ), ln( oval, .09 ) ); hgt = mix( hgt, .0022, y ); rough = mix( rough, .35, y ); } }
   float edge = ear ? 0. : max( 1. - smoothstep( 0., .012, s - FIT_S0 ), 1. - smoothstep( 0., .016, FIT_S1 - s ) ); col = mix( col, vec3( .008 ), edge ); hgt += edge * .0015; }
  ${GEAR_F}
- else if ( id > 14.5 ) { float tw = sin( ( p.y + p.z * .6 ) * 1100. ), gr = n2.r; shine = .8;
+ else if ( id > 14.5 ) { float tw = sf( ( p.y + p.z * .6 ) * 1100. ), gr = n2.r; shine = .8;
   if ( id == 15. ) { col = vec3( .006 ); rough = .35; }
   else if ( id == 16. ) { col = mix( vec3( .02, .002, .01 ), vec3( .80, .10, .40 ), clamp( uvq.x * 1.2, 0., 1. ) ); rough = .4; }
   else if ( id == 17. ) { col = vec3( .82, .80, .74 ) * ( .9 + .15 * gr ); rough = .7; hgt = step( .5, fract( p.y * 180. ) ) * .0006; }
@@ -104,7 +111,7 @@ export const DECOR_MAIN = `
    rough = .88; shine = .4; }
   else if ( id == 23. ) { col = vec3( .012, .011, .013 ) * ( .8 + .5 * gr ); rough = .34 + .18 * n1.r; hgt = n3.r * .0006; shine = .35; float zp = step( .6, p.z ) * step( uvq.x, 8. ), zx = abs( p.x ); col = mix( col, vec3( .62 ) * step( .4, fract( p.y * 95. ) ), zp * step( zx, .006 ) ); col *= 1. - .35 * ln( abs( uvq.x ), .002 ) - .35 * zp * ln( zx - .012, .0016 ); }
   else if ( id == 24. ) { col = uA * ( .75 + .35 * gr ); rough = .92; hgt = n3.g * .001 + ( n1.r - .5 ) * .004; float st_ = 1. - smoothstep( .016, .02, abs( p.y - 1.30 ) ); col = mix( col, uB, st_ * step( .05, uvq.y ) * step( uvq.x, 8. ) ); col *= 1. - .3 * ln( abs( uvq.x ), .002 ); }
-  else if ( id == 29. ) { float rb = sin( ( p.x * 1.0 + p.z ) * 420. ); col = uB * ( .75 + .25 * gr ) * ( .86 + .14 * rb ); rough = .92; hgt = rb * .0007; }
+  else if ( id == 29. ) { float rb = sf( ( p.x * 1.0 + p.z ) * 420. ); col = uB * ( .75 + .25 * gr ) * ( .86 + .14 * rb ); rough = .92; hgt = rb * .0007; }
   else if ( id == 25. ) { vec2 g = vec2( p.z + abs( p.x ), p.y ) / .085; g.x += .5 * mod( floor( g.y ), 2. ); vec2 f = fract( g ) - .5; float dia = 1. - smoothstep( .30, .34, abs( f.x ) + abs( f.y ) ), hole = 1. - smoothstep( .14, .18, abs( f.x ) + abs( f.y ) ); vec2 cell = mod( floor( g ), 2. ); float mark = cell.x < .5 ? dia - hole : ( 1. - smoothstep( .05, .07, abs( abs( f.x ) - .5 * ( f.y + .26 ) * .62 ) ) ) * step( abs( f.y ), .26 ); col = vec3( .075, .032, .012 ) * ( .85 + .3 * gr ); col = mix( col, vec3( .62, .40, .11 ), clamp( mark, 0., 1. ) ); rough = .45; hgt = n3.r * .0005; shine = .3; }
   else if ( id == 26. ) { col = vec3( .80, .12, .32 ) * ( .9 + .15 * gr ); rough = .32; hgt = .006 * sin( p.z * 45. ) * sin( p.z * 45. ); shine = .4; }
   else { vec2 g = vec2( p.z + p.y, p.z - p.y ) / .055; vec2 f = abs( fract( g ) - .5 ); float line = smoothstep( .40, .50, max( f.x, f.y ) ); col = ( id == 27. ? vec3( .010, .009, .011 ) : vec3( .72, .18, .34 ) ) * ( 1. - .35 * line ); rough = .28; hgt = -line * .004; shine = .4; } }
@@ -118,15 +125,18 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 
 const row = (k, w) => { const v = w[k] || 0, T = { back: [G.BACK, 1], head: [G.HEAD, 1], neck: [G.NECK, 1], top: [G.TOP, 5], eye: [G.EYE, 1], bridle: [G.BRIDLE, 1], shoes: [G.SHOES, 4] }[k]; return v ? T[0][v - T[1]]?.[2] : null; };
 /** áo choàng, chăn phủ kín thân thì không mặc chung với giáp */
 const covers = (b) => b && (b.t === 'cape' || b.t === 'blanket' || (b.t === 'old' && (b.n === 2 || b.n === 3)));
+/** Sừng và cánh sẵn có của giống: chỉ hiện khi chỗ đó chưa đeo món nào. */
+const HORN = Object.fromEntries(G.HEAD.map((r, i) => [r[0], i + 1])), WING = Object.fromEntries(G.BACK.map((r, i) => [r[0], i + 1]));
+export function full(w) { const b = breedOf(w); if (!b || (!b.horn && !b.wing)) return w; const o = { ...w }; if (b.horn && !w.head && !(w.armor && row('head', { head: HORN[b.horn] })?.z)) { o.head = HORN[b.horn]; o.hc = b.hc; } if (b.wing && !w.back) o.back = WING[b.wing]; return o; }
 export const hidden = (w) => { const h = []; if (w.armor) { if (w.top) h.push('top'); if (w.pants) h.push('pants'); if (covers(row('back', w))) h.push('back'); h.push('mane', ...(w.hair ? ['hair'] : [])); } if (w.shoes && w.hoof) h.push('hoof'); if (w.mask && !w.armor) h.push('hair'); return h; };
-export function layers(w) {
+export function layers(w0) { const w = full(w0), br = breedOf(w);
   const A = w.armor, back = row('back', w), top = A ? 0 : w.top, pants = A ? 0 : w.pants, tr = row('top', { top }), thick = top === 4 || tr?.puff || tr?.m === 'fur' ? .040 : top ? .027 : 0, body = A ? .042 : thick, hood = w.mask || A ? .013 : 0, L = [], put = (k, o = 0, opt = {}) => { if (w[k]) L.push([k + w[k], o, opt]); };
   if (pants) put('pants'); if (pants && !top) L.push(['belt1', 0, {}]); if (top) put('top'); if (A) put('armor', 0, { noChan: !!w.mask, shin: w.wrap ? 0 : row('shoes', w)?.s === 2 || w.shoes === 2 ? .40 : .235 }); put('mask'); put('shoes', 0, pants || top ? { low: true } : {});
-  if (back && !(A && covers(back))) put('back', Math.max(body, covers(back) && pants ? .020 : 0)); put('neck', row('neck', w)?.hi ? (A ? .038 : 0) : A ? .040 : top ? .034 : 0);
-  if (w.bridle) put('bridle', hood && .021, A ? { rein: .028 } : {}); put('eye', hood ? .012 : 0); put('lash', hood ? .010 : 0); put('head', hood + (w.bridle ? (hood ? .015 : .008) : 0)); put('bag', body, back ? { rear: true } : {});
+  if (back && !(A && covers(back))) put('back', Math.max(body, covers(back) && pants ? .020 : 0), w.back !== w0.back || w.solo ? { bare: 1 } : {}); put('neck', row('neck', w)?.hi ? (A ? .038 : 0) : A ? .040 : top ? .034 : 0);
+  if (w.bridle) put('bridle', hood && .021, A ? { rein: .028 } : {}); put('eye', hood ? .012 : 0); put('lash', hood ? .010 : 0); put('head', hood + (w.bridle ? (hood ? .015 : .008) : 0), { ...(w.hc ? { hc: w.hc } : {}), ...(w.solo ? { solo: 1 } : {}) }); if (br?.feath !== undefined && !w.shoes && !(w.pants && !A)) L.push(['feath1', w.wrap ? .010 : 0, { fc: br.feath }]); put('bag', body, { ...(back ? { rear: true } : {}), ...(w.solo ? { solo: 1 } : {}) });
   return L.filter(([k]) => k !== 'eye' + w.eye || row('eye', w)?.patch); }
 /** Luật cho tóc và bờm: không mọc dưới mũ trùm, không đè lên yên và chăn, ép xuống dưới mũ, chừa chỗ cho sừng, nằm trên cổ áo và vòng cổ. */
-export function hairFit(w) { const b = row('back', w), h = w.head ? row('head', w) : null, nk = row('neck', w), wall = !b ? 0 : b.t === 'cape' || (b.t === 'old' && b.n === 3) ? .635 : b.t === 'part' ? .24 : .49;
+export function hairFit(w0) { const w = full(w0), b = row('back', w), h = w.head ? row('head', w) : null, nk = row('neck', w), wall = !b ? 0 : b.t === 'cape' || (b.t === 'old' && b.n === 3) ? .635 : b.t === 'part' ? .24 : .49;
   const f = { hood: w.mask ? 1 : 0, wall, hat: h?.t === 'hat' && h.hat > .05 ? h.hat * 1.28 : 0, gap: !h ? 0 : h.t === 'plume' ? .034 : h.t === 'horn' ? h.gap ?? .030 : h.t === 'goggles' ? .02 : 0, gz: h?.t === 'plume' ? 1.33 : h?.z ?? 1.262, col: w.top ? .036 : nk && !nk.hi ? .026 : 0, hi: nk?.hi ? .022 : 0, noTop: w.mask || w.armor ? 1 : 0, noMane: w.armor ? 1 : 0 }; f.key = Object.values(f).join(); return f; }
 
 export async function createDecor(ctx, { S, skull, bones, ix, sphere, P, I, skin }) {

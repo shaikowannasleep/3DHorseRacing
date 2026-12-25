@@ -39,9 +39,9 @@ const seg = (key, name, list) => `<div class="vb-seg"><i>${name}</i><div>${list.
 export const RATES = [['0', 'Dừng'], ['0.25', '¼×'], ['1', '1×'], ['2', '2×'], ['4', '4×']];
 
 // thẻ trong phòng trang trí: [khoá, tên, các nhóm của CATALOG]
-const TABS = [['set', 'Bộ sẵn', []], ['hair', 'Tóc', ['hair', 'dye']], ['mane', 'Bờm', ['mane', 'mdye']], ['head', 'Đầu', ['head', 'mask', 'eye', 'bridle']], ['body', 'Lưng, cổ', ['armor', 'back', 'neck', 'bag']], ['fashion', 'Quần áo', ['top', 'pants', 'shoes']], ['feet', 'Chân', ['hoof', 'wrap']], ['makeup', 'Trang điểm', ['lash', 'shadow', 'blush', 'lip']], ['ink', 'Xăm', ['paint', 'sticker']], ['skin', 'Màu', []]];
+const TABS = [['breed', 'Giống', ['breed']], ['set', 'Bộ sẵn', []], ['hair', 'Tóc', ['hair', 'dye']], ['mane', 'Bờm', ['mane', 'mdye']], ['head', 'Đầu', ['head', 'mask', 'eye', 'bridle']], ['body', 'Lưng, cổ', ['armor', 'back', 'neck', 'bag']], ['fashion', 'Quần áo', ['top', 'pants', 'shoes']], ['feet', 'Chân', ['hoof', 'wrap']], ['makeup', 'Trang điểm', ['lash', 'shadow', 'blush', 'lip']], ['ink', 'Xăm', ['paint', 'sticker']], ['skin', 'Màu', []]];
 /** Thẻ nào nhìn ngựa từ góc nào. */
-const LOOK = { hair: 'face', mane: 'mane', head: 'face', makeup: 'face', feet: 'legs', body: 'side', fashion: 'side', ink: 'side', set: 'three', skin: 'three' };
+const LOOK = { hair: 'face', mane: 'mane', head: 'face', makeup: 'face', feet: 'legs', body: 'side', fashion: 'side', ink: 'side', set: 'three', skin: 'three', breed: 'three' };
 // hàng chỉnh bằng số: [khoá trong bộ đồ, tên, đơn vị, số đo gốc của kiểu tóc, bước]; giá trị lưu là hệ số so với số đo gốc
 const NUMS = { hair: [['ht', 'Độ cao', 'cm', 'len', .5], ['tt', 'Độ dày lọn', 'mm', 'w', 1], ['nt', 'Số lọn', 'lọn', 'n', 1]], mane: [['hm', 'Độ dài', 'cm', 'len', .5], ['tm', 'Độ dày lọn', 'mm', 'w', 1], ['nm', 'Số lọn', 'lọn', 'n', 1]] }, SPAN = { len: [.3, 3], w: [.35, 3], n: [.35, 2.5] };
 const nums = (k) => `<div class="vb-nums" data-r="nums_${k}">${NUMS[k].map(([id, n, u]) => `<div><label for="vb-${id}">${n}</label><input type="range" data-f="${id}" aria-label="${n}"><span><input id="vb-${id}" type="number" inputmode="decimal" data-f="${id}"><i>${u}</i></span></div>`).join('')}</div>`;
@@ -202,6 +202,7 @@ export function createUI(opts, on = {}) {
     const w = x.wind; txt(R.wi, Math.abs(w) < .6 ? 'lặng' : `${w > 0 ? 'xuôi' : 'ngược'} ${num(Math.abs(w))} m/s`); const sl = x.slope; txt(R.sl, Math.abs(sl) < .4 ? 'bằng' : `${sl > 0 ? 'lên' : 'xuống'} ${num(Math.abs(sl))}%`);
     cls(R.xd, 'on', P.draft); cls(R.xg, 'on', P.gust); cls(R.xb, 'on', P.burst); cls(R.xs, 'on', P.slip > .15 || P.stumble > .15);
   };
+  let stage = null, stageN = 0;   // ô trống cho món đồ, đo lại mỗi 15 khung cho đỡ tốn
   const api = {
     settings: set, mark, env, caption, countdown, follow, update, get mode() { return mode; },
     loading(p, text = '') { p = clamp(p, 0, 1); mode = 'load'; show('load'); R.lf.style.transform = `scaleX(${p})`; R.lh.style.transform = `translateX(${p * 100}%)`; txt(R.ls, STORY[Math.min(3, p * 4 | 0)]); txt(R.lt, text); },
@@ -213,12 +214,14 @@ export function createUI(opts, on = {}) {
     photo(v, inStudio) { mode = 'photo'; show('ph'); lens(v); bare(false); drops(null); cls(R.ph, 'ist', inStudio); frameBox(); }, lens, ratio(a) { ratio = a; frameBox(); },
     /** Màn hình mở rương. s: 'idle' | 'roll' | 'show'; n: số rương còn, have: 'x/y' */
     gacha(s, n, have) { if (mode !== 'gacha') { mode = 'gacha'; show('gc'); lock = performance.now() + 500; } for (const k of ['idle', 'roll', 'show']) cls(R.gc, k, k === s); txt(R.gn, String(n)); txt(R.gh, have); cls(R.gc, 'empty', n < 1); if (s === 'idle') { api.level(-1, 0); txt(R.gp, n < 1 ? '' : 'Chạm vào rương để gọi sét'); } if (s !== 'show') { R.g1.innerHTML = R.g10.innerHTML = ''; cls(R.gc, 'multi', false); } },
+    /** Phần màn hình còn trống cho món đồ, tính theo tỉ lệ: đứng thì nằm giữa đầu trang và thẻ, ngang thì nằm bên phải thẻ. */
+    stageOf() { if (stage && stageN++ % 15) return stage; const w = innerWidth, h = innerHeight, b = (e) => e.getBoundingClientRect(), k = R.gc.querySelector('.won'), a = b(k), top = b(R.gc.querySelector('.hd')).bottom + 6, row = b(R.gc.querySelector('.row')).top; if (!a.height) return null; return stage = root.classList.contains('port') ? { x: 0, w: 1, y: top / h, h: Math.max(.18, (a.top - top - 6) / h) } : { x: a.right / w, w: Math.max(.25, 1 - a.right / w - .02), y: b(R.gc.querySelector('.quit')).bottom / h, h: Math.max(.3, (row - b(R.gc.querySelector('.quit')).bottom - 10) / h) }; },
     /** Thắp móng sắt tới bậc t. left: còn mấy lần chạm */
     level(t, left) { [...R.gs.children].forEach((e, i) => { const a = i <= t; if (a && !e._on && !calm) pop(e, [{ transform: 'scale(1.9)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 420, { delay: Math.max(0, i - (R.gs._t ?? -1) - 1) * 70, fill: 'backwards', easing: 'cubic-bezier(.2,1.5,.4,1)' }); cls(e, 'on', a); }); R.gs._t = t; txt(R.gt, t < 0 ? '' : TIERS[t][0]); R.gt.style.color = t < 0 ? '' : TIERS[t][1]; if (t >= 0) { txt(R.gp, left > 0 ? `Chạm tiếp, còn ${left} tia sét` : 'Chạm để bật nắp'); if (!calm) pop(R.gt, [{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380); } },
     /** Thẻ món vừa mở: p = {n, g, t}, own: số lần đã có, k: vị trí trong lượt mở 10 */
-    won(p, own, k = -1) { const [tn, tc] = TIERS[p.t]; R.g1.style.setProperty('--t', tc); R.g1.innerHTML = `<b class="tr">${tn}</b><h3 class="vb-d">${p.n}</h3><p>${p.g}${own > 1 ? `, đã có ${own} cái` : ', món mới'}</p>`; for (const b of R.g10.children) b.classList.toggle('a', +b.dataset.card === k); if (!calm) pop(R.g1, [{ opacity: 0, transform: 'translateY(1rem)' }, { opacity: 1, transform: 'none' }], 320); },
+    won(p, own, k = -1) { const [tn, tc] = TIERS[p.t]; R.g1.style.setProperty('--t', tc); R.g1.innerHTML = `<b class="tr">${tn}</b><h3 class="vb-d">${p.n}</h3><p>${p.g}${own > 1 ? `, đã có ${own} cái` : ', món mới'}</p>`; stage = null; for (const b of R.g10.children) b.classList.toggle('a', +b.dataset.card === k); if (!calm) pop(R.g1, [{ opacity: 0, transform: 'translateY(1rem)' }, { opacity: 1, transform: 'none' }], 320); },
     /** Mười thẻ, ảnh điền dần. */
-    ten(list) { cls(R.gc, 'multi', true); R.g10.innerHTML = list.map((p, i) => `<button data-card="${i}" style="--t:${TIERS[p.t][1]}"><span class="im"></span><span class="nm">${p.n}</span></button>`).join(''); },
+    ten(list) { stage = null; cls(R.gc, 'multi', true); R.g10.innerHTML = list.map((p, i) => `<button data-card="${i}" style="--t:${TIERS[p.t][1]}"><span class="im"></span><span class="nm">${p.n}</span></button>`).join(''); },
     face(i, cv) { const e = R.g10.children[i]; if (e) { e.firstChild.append(cv); if (!calm) pop(e, [{ transform: 'rotateY(80deg)', opacity: .2 }, { transform: 'none', opacity: 1 }], 300); } },
     /** Đang quay: p 0..1, âm = xong. */
     recording(p) { cls(root, 'filming', p >= 0); if (p >= 0) txt(R.rec, `Đang quay ${Math.ceil(p * 12)}/12 giây`); },
@@ -227,7 +230,7 @@ export function createUI(opts, on = {}) {
     results(list, head, text) { mode = 'res'; show('res'); lock = performance.now() + 400; R.cap._a?.cancel(); txt(R.rh, head); txt(R.rs, text); R.tbl.innerHTML = list.map((h, k) => `<li class="${h.i === cur ? 'me' : ''}"><span class="p">${k + 1}</span>${chip(H[h.i])}<span>${H[h.i].name}</span><span class="t">${k ? '+' + num(h.finishTime - list[0].finishTime, 2) : fmt(h.finishTime)}</span></li>`).join(''); },
     hideAll() { mode = 'none'; show(''); env(false); for (const e of [R.cap, R.count, R.fls]) e._a?.cancel(); },
   };
-  addEventListener('resize', layout); addEventListener('resize', frameBox); paint(); layout(); slim(store.get('slim', '0') === '1'); unfold(root.querySelector('[data-fold="w-hair"]'), true); unfold(root.querySelector('[data-fold="w-mane"]'), true); unfold(root.querySelector('[data-fold="w-top"]'), true); for (const k of ['head', 'armor', 'hoof', 'lash', 'paint']) unfold(root.querySelector(`[data-fold="w-${k}"]`), true);
+  addEventListener('resize', layout); addEventListener('resize', frameBox); paint(); layout(); slim(store.get('slim', '0') === '1'); unfold(root.querySelector('[data-fold="w-hair"]'), true); unfold(root.querySelector('[data-fold="w-mane"]'), true); unfold(root.querySelector('[data-fold="w-top"]'), true); for (const k of ['breed', 'head', 'armor', 'hoof', 'lash', 'paint']) unfold(root.querySelector(`[data-fold="w-${k}"]`), true);
   if (document.fonts) for (const f of ['700 20px "VB Display"', '500 20px "VB Text"', '700 20px "VB Text"']) document.fonts.load(f, 'Ađếơ').catch(() => { });
   api.ready = document.fonts ? document.fonts.ready : Promise.resolve(); return api;
 }

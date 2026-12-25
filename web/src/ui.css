@@ -240,3 +240,13 @@ position:fixed;inset:0;z-index:5;overflow:hidden;color:var(--bone);font:500 1.1r
 .vb-gc .odds[open]{width:min(38rem,94vw)}.ten canvas{object-fit:cover}
 .short .vb-gc.multi .won{top:auto;bottom:calc(var(--pb) + 5.9rem);transform:none}.short .ten .im{aspect-ratio:1.45}.short .vb-gc.multi .one p{display:none}.port .vb-gc.multi .one p{margin:0}
 #ui:not(.port):not(.short) .vb-gc.multi .won{top:calc(50% - 1.4rem)}
+/* mười thẻ trên điện thoại: nhãn bậc và tên nằm chung một hàng để dành chỗ cho món đồ */
+.port .vb-gc.multi .one,.short .vb-gc.multi .one{display:flex;flex-wrap:wrap;align-items:center;gap:.1rem .7rem}.port .vb-gc.multi .one h3,.short .vb-gc.multi .one h3{margin:0;flex:1;min-width:60%}.port .vb-gc.multi .one p{flex:1 0 100%}.port .vb-gc .ten{margin-top:.8rem;gap:.45rem}
+.short .vb-gc.multi .won{width:45vw}.port .vb-gc .hd h2{font-size:1.9rem;line-height:1.15}.port .vb-gc .hd p{font-size:.98rem}
+/* điện thoại dọc: chừa nhiều chỗ nhất cho danh sách đồ, các nút phụ của màn chính nằm chung một hàng */
+.port .vb-tier{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;flex:none;padding:.15rem 0}#ui.port .vb-tier button{touch-action:pan-x;white-space:nowrap;flex:none}
+#ui.port .vb-tabs button{min-height:2.5rem;font-size:1.12rem}.port .vb-wear{height:53vh;padding:.45rem var(--pr) calc(var(--pb) + 5.9rem) var(--pl)}.port .vb-stb .vb-end{gap:0 .5rem}.port .vb-end .vb-alt{min-height:2.3rem}.port .vb-end .vb-go{height:3rem}
+#ui.port .vb-wear .cs button{min-height:2.5rem}
+.port .vb-title .row{flex-flow:row wrap;justify-content:center;gap:.2rem 1.5rem}.port .vb-title .row .vb-go{flex:1 0 100%;margin-bottom:.4rem}.port .vb-title .row .vb-alt{min-height:2.7rem}
+/* lúc đua trên điện thoại dọc: thẻ con ngựa gọn còn hai dòng, nhường chỗ cho đường đua */
+.port .vb-card{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 .8rem;bottom:calc(var(--pb) + 7.5rem)}.port .vb-card dl,.port .vb-card .chips{grid-column:1/-1}.port .vb-card .sp{margin:0}.port .vb-card .sp b{font-size:2.5rem}.port .vb-card .sp em{margin-left:.8rem}.port .vb-card dl div:nth-child(n+3){display:none}.port .vb-card .chips{height:1.5rem;margin-top:.1rem}.port .vb-card:before{inset:-3rem -8rem -7rem -9rem}

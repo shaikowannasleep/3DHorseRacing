@@ -12,13 +12,15 @@ import { createPhoto, LENS } from './photo.js';
 import { measure, DYE_COLORS } from './hair.js';
 import { createStudio, startRecorder, saveFile, ANGLES, POSES, RATIOS, LUX } from './studio.js';
 import { PERSONAS } from './sim.js';
+import { createPace } from './pace.js';
+import { breedOf, breedLook, BREEDS } from './breeds.js';
 import { frame, toWorld, height, onBridge, MAPS } from './course.js';
 
 const Q = new URLSearchParams(location.search), MANUAL = Q.has('manual'), FILM = Q.has('film');
 const audio = createAudio(), $ = (id) => document.getElementById(id), mobile = matchMedia('(pointer:coarse)').matches, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const SKINS = [0, '#f2efe6', '#e3cfa6', '#c98d4b', '#8a4b22', '#4a2a18', '#1a1618', '#8f959c', '#f3a6c0', '#e0353f', '#f08a24', '#e9c832', '#4fae54', '#2a8fd0', '#5b46c9', '#28d3c4'];
 const hex = (h) => '#' + h.toString(16).padStart(6, '0'), pairs = (o) => Object.entries(o).map(([k, v]) => [k, v.name ?? v[0]]), parse = (k, d) => { try { return JSON.parse(store.get(k, '')) ?? d; } catch { return d; } };
-let studio, photoCam, from = '', slim = false, ratio = innerHeight > innerWidth ? 'tall' : 'wide', shotFile = null, W, cams, mode = 'load', seed = 3 + (Date.now() % 9973), count = 0, auto = true, scale = 1, stopScore = null, introT = 0, lastCount = -1, director, slow = 1, rate = 1, rateWas = 1, fin = '', finT = 0, titleCut = 0, titleShot = -1, titleTo = 8;
+let studio, photoCam, from = '', slim = false, ratio = innerHeight > innerWidth ? 'tall' : 'wide', shotFile = null, W, cams, mode = 'load', seed = 3 + (Date.now() % 9973), count = 0, auto = true, stopScore = null, introT = 0, lastCount = -1, director, slow = 1, rate = 1, rateWas = 1, fin = '', finT = 0, titleCut = 0, titleShot = -1, titleTo = 8;
 let fav = clamp(+store.get('fav', 0) || 0, 0, 11), wins = parse('wins', []), looks = parse('looks', {}); let homeMap = MAPS[store.get('map', '')] ? store.get('map', '') : 'valley'; const env = { weather: 'storm', wind: 'tail', hour: 'dusk', ...parse('env', {}) };
 
 // đồ đã lưu từ bản trước: dây cương tách khỏi nhóm "Trên đầu" thành nhóm riêng
@@ -43,7 +45,7 @@ function pick(k, v) {
   else if (k === 'view') { cams.set(v); ui.mark('view', v); }
   else if (k === 'rate') { const L = RATES.map((r) => +r[0]); setRate(v === 'toggle' ? (rate ? 0 : rateWas || 1) : v === 'up' || v === 'down' ? L[clamp(L.indexOf(rate) + (v === 'up' ? 1 : -1), 0, L.length - 1)] : +v); }
   else if (k === 'st-view') { studio.angle(v); ui.mark(k, v); } else if (k === 'st-pose') { studio.setPose(v); ui.mark(k, v); } else if (k === 'st-ratio') { ratio = v; ui.mark(k, v); ui.ratio(aspect()); }
-  else if (k === 'w-set') dress({ ...Object.fromEntries(CATALOG.map(([q]) => [q, 0])), ...SETS[+v][2], ink: 0 });
+  else if (k === 'w-breed') dress(breedWear(+v)); else if (k === 'w-set') dress({ ...Object.fromEntries(CATALOG.filter(([q]) => q !== 'breed').map(([q]) => [q, 0])), ...SETS[+v][2], ink: 0 });
   else if (k.startsWith('w-')) dress({ [k.slice(2)]: String(v)[0] === '#' ? v : +v });
 }
 /** Đổi bản đồ: dựng lại cảnh sau màn hình chờ rồi trở về đúng chỗ đang xem. */
@@ -58,14 +60,16 @@ function follow(i) { fav = i; store.set('fav', i); W.sim.follow(i); ui.follow(i,
 const wearOf = (i) => { const o = looks[i] || {}, s = SILKS[o.sw ?? i]; return { ...wearDefault(i, SILKS[i]), ...o, a: s.a, b: s.b, c: s.c }; };
 const lin = (c) => '#' + c.map((x) => Math.round(255 * Math.min(1, x <= .0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - .055)).toString(16).padStart(2, '0')).join('');
 /** Màu đang có trên ngựa, để ô chọn màu mở ra đúng màu đó. */
-const tint = (v, i) => typeof v === 'string' ? v.split(',') : DYE_COLORS[v] ? DYE_COLORS[v].slice(1, 3).map(lin) : [hex(COATS[i].m), hex(COATS[i].mt)];
+const tint = (v, i, w) => { const br = breedOf(w), c = br?.c || COATS[i]; return typeof v === 'string' ? v.split(',') : v && DYE_COLORS[v] ? DYE_COLORS[v].slice(1, 3).map(lin) : br?.md ? br.md.slice(1, 3).map(lin) : [hex(c.m), hex(c.mt)]; };
+/** Đổi giống: bờm, tóc theo giống, trả màu lông về nguyên bản, cởi những món che kín bộ lông. 0 = giống gốc của con đó. */
+const breedWear = (v) => { const b = BREEDS[v - 1]; return b ? { ...breedLook(v), armor: 0, paint: 0, ...(b.horn ? { head: 0, mask: 0 } : {}), ...(b.wing ? { back: 0 } : {}) } : { breed: 0, dye: 0, mdye: 0, skin: 0 }; };
 /** Bộ ngẫu nhiên: vài nhóm có đồ, vài nhóm để trống, không mặc hai lớp che nhau. */
-const PICK = { armor: .12, back: .6, head: .55, neck: .55, bridle: .5, top: .35, pants: .35, shoes: .35, bag: .2, hoof: .4, wrap: .3, mask: .15, eye: .3, paint: .45, sticker: .3, lash: .3, shadow: .35, blush: .3, lip: .3, hair: .75, dye: .7, mane: .75, mdye: .7 };
-function surprise() { const w = Object.fromEntries(CATALOG.map(([k, , l]) => [k, Math.random() < PICK[k] ? 1 + (Math.random() * (l.length - 1) | 0) : 0])); if (w.armor) w.top = w.pants = w.mask = w.bag = 0; if (w.shoes) w.hoof = w.wrap = 0; if (w.pants) w.wrap = 0; if (w.mask) w.sticker = w.shadow = w.blush = 0; return { ...w, ink: 0 }; }
-const setOf = (w) => SETS.findIndex(([, , o]) => CATALOG.every(([k]) => (w[k] || 0) === (o[k] || 0)));
-const looksOf = (i, w) => ({ chests, hidden: hidden(w), set: setOf(w), dims: { hair: measure(true, w.hair), mane: measure(false, w.mane) }, colors: { dye: tint(w.dye, i), mdye: tint(w.mdye, i), skin: [w.skin || hex(COATS[i].b)] } });
-const titleOf = (i) => (wins[i] ? `Đã thắng ${wins[i]} cuộc` : COATS[i].desc || 'Chưa thắng cuộc nào');
-function dress(o) { if (o) { looks[fav] = { ...looks[fav], ...o }; } if (o !== null) store.set('looks', JSON.stringify(looks)); const w = wearOf(fav); if (o !== null) W.horses.wear(fav, w); ui.stable(fav, w, titleOf(fav), looks[fav]?.sw ?? fav, looksOf(fav, w)); }
+const PICK = { breed: .7, armor: .12, back: .6, head: .55, neck: .55, bridle: .5, top: .35, pants: .35, shoes: .35, bag: .2, hoof: .4, wrap: .3, mask: .15, eye: .3, paint: .45, sticker: .3, lash: .3, shadow: .35, blush: .3, lip: .3, hair: .75, dye: .7, mane: .75, mdye: .7 };
+function surprise() { const w = Object.fromEntries(CATALOG.map(([k, , l]) => [k, Math.random() < PICK[k] ? 1 + (Math.random() * (l.length - 1) | 0) : 0])); if (w.armor) w.top = w.pants = w.mask = w.bag = 0; if (w.shoes) w.hoof = w.wrap = 0; if (w.pants) w.wrap = 0; if (w.mask) w.sticker = w.shadow = w.blush = 0; const b = breedOf(w); if (b) { w.paint = 0; if (b.horn) w.head = w.mask = 0; if (b.wing) w.back = 0; if (b.horn || b.wing) w.armor = 0; } return { ...w, ink: 0 }; }
+const setOf = (w) => SETS.findIndex(([, , o]) => CATALOG.every(([k]) => k === 'breed' || (w[k] || 0) === (o[k] || 0)));
+const looksOf = (i, w) => ({ chests, hidden: hidden(w), set: setOf(w), dims: { hair: measure(true, w.hair), mane: measure(false, w.mane) }, colors: { dye: tint(w.dye, i, w), mdye: tint(w.mdye, i, w), skin: [w.skin || hex((breedOf(w)?.c || COATS[i]).b)] } });
+const titleOf = (i, w) => { const b = breedOf(w)?.n; return [b, wins[i] ? `đã thắng ${wins[i]} cuộc` : b ? '' : COATS[i].desc || 'Chưa thắng cuộc nào'].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase()); };
+function dress(o) { if (o) { looks[fav] = { ...looks[fav], ...o }; } if (o !== null) store.set('looks', JSON.stringify(looks)); const w = wearOf(fav); if (o !== null) W.horses.wear(fav, w); ui.stable(fav, w, titleOf(fav, w), looks[fav]?.sw ?? fav, looksOf(fav, w)); }
 function stable() {
   mode = 'stable'; stopScore?.(); stopScore = null; audio.pause(false); audio.music('title'); studio ??= createStudio(W); W.sim.follow(fav); dress(null); studio.enter(fav); ui.mark('st-view', 'three'); ui.mark('st-pose', studio.pose); ui.mark('st-ratio', ratio); last = performance.now();
 }
@@ -122,9 +126,10 @@ function record() {
 }
 
 // ---------- chất lượng hình
-const autoQ = () => (mobile ? ((navigator.hardwareConcurrency || 4) >= 6 ? 1 : 0) : (navigator.hardwareConcurrency || 4) >= 8 ? 2 : 1);
-function setQuality(q) { auto = q === 'auto'; scale = 1; W?.setQuality(auto ? autoQ() : q); resize(); }
-function resize() { if (!W || FILM || studio?.busy) return; const cap = [1, 1.5, 2, 2][W.ctx.quality]; W.resize(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, cap) * scale); }
+const cores = navigator.hardwareConcurrency || 4, autoQ = () => (mobile ? (cores >= 6 || (devicePixelRatio || 1) >= 2.5 ? 1 : 0) : cores >= 8 ? 2 : 1);   // Safari trên iPhone giấu số nhân thật, nên nhìn thêm màn hình
+const pace = createPace({ phone: mobile, dpr: () => devicePixelRatio || 1, onRes: () => resize(), onDrop: () => { if (!W.ctx.quality) return false; W.setQuality(W.ctx.quality - 1); pace.quality(W.ctx.quality); resize(); return true; } });
+function setQuality(q) { auto = q === 'auto'; W?.setQuality(auto ? autoQ() : q); if (W) pace.quality(W.ctx.quality); resize(); }
+function resize() { if (!W || FILM || studio?.busy || mode === 'photo' && $('gl').style.objectFit) return; W.resize(innerWidth, innerHeight, pace.ratio); }
 
 // ---------- màn hình chính: một cuộc đua đang chạy làm nền
 function title() {
@@ -172,18 +177,17 @@ async function playIntro() {
 function endIntro() { director?.stop(); if (homeMap !== W.map) { mode = 'wait'; changeMap(homeMap); } else title(); }
 
 // ---------- vòng lặp
-let last = 0, acc = 0, frames = 0;
+let last = 0;
 function step(dt) {
+  if (mode !== 'pause' && mode !== 'load' && mode !== 'wait') pace.on(mode === 'stable' || mode === 'gacha' || (mode === 'photo' && from === 'stable') ? 'still' : 'race');
   if (mode === 'intro') { introT += dt; if (introT >= DURATION) { endIntro(); return; } director.frame(introT, dt); W.render(dt); return; }
-  if (mode === 'stable') return stableTick(dt); if (mode === 'photo') return photoTick(dt); if (mode === 'gacha') { gacha.shift(gacha.state === 'show' && gacha.list.length > 1 ? 1 : 0); return gacha.tick(dt); }
+  if (mode === 'stable') return stableTick(dt); if (mode === 'photo') return photoTick(dt); if (mode === 'gacha') { if (gacha.state === 'show') gacha.stage(ui.stageOf()); return gacha.tick(dt); }
   if (mode === 'pause' || mode === 'load' || mode === 'wait') return;
   let sdt = dt; if (mode === 'title') titleTick(dt); else if (mode === 'res') { W.sim.step(dt); W.sim.drain(); W.pose(dt); cams.update(dt, W.sim.player, cams.view === 'free' ? '' : 'tower'); } else sdt = raceTick(dt);
   if (!sdt) W.post.params.shutter = 0; W.update(sdt, W.sim.player.s); W.render(sdt || 1);                    // dừng hình: coi như phơi sáng dài để không nhoè chuyển động
 }
-function adapt(ms) { if (studio?.busy || mode === 'photo') return;      // giữ khung hình mượt: hạ độ phân giải trước, hạ chất lượng sau
-  if (!auto || document.hidden) return; acc += ms; if (++frames < 45) return; const m = acc / frames; acc = frames = 0;
-  if (m > 22 && scale > .6) { scale = Math.max(.6, scale * (m > 34 ? .75 : .88)); resize(); } else if (m > 27 && W.ctx.quality > 0) { W.setQuality(W.ctx.quality - 1); scale = .8; resize(); } else if (m < 12.5 && scale < 1) { scale = Math.min(1, scale * 1.08); resize(); }
-}
+/** Giữ khung hình mượt: xem pace.js. Lúc chụp, quay, hay đang dựng ảnh thẻ thì không chấm. */
+function adapt(ms) { if (!auto || mode === 'load' || mode === 'wait' || document.hidden || studio?.busy || mode === 'photo' || (mode === 'gacha' && gacha.busy)) return; pace.tick(ms); }
 function loop(now) { requestAnimationFrame(loop); const ms = now - last; last = now; if (ms <= 0) return; if (ms < 250 && mode !== 'pause') adapt(ms); step(Math.min(.05, ms / 1000)); }
 
 (async () => {
@@ -191,7 +195,7 @@ function loop(now) { requestAnimationFrame(loop); const ms = now - last; last = 
     if (!FILM) await Promise.race([ui.ready, new Promise((r) => setTimeout(r, 1500))]);
     if (!FILM) ui.loading(.02, 'Đang thả ngựa ra đồng cỏ.');
     const sq = ui.settings.quality; auto = sq === 'auto' || sq === undefined; const q = FILM ? +(Q.get('q') ?? 3) : Q.has('q') ? +Q.get('q') : auto ? autoQ() : +sq; if (Q.has('q')) auto = false;
-    W = await createWorld($('gl'), q, (p) => FILM || ui.loading(p), FILM ? Q.get('map') ?? 'valley' : Q.get('map') ?? homeMap); cams = createCameras(W);
+    W = await createWorld($('gl'), q, (p) => FILM || ui.loading(p), FILM ? Q.get('map') ?? 'valley' : Q.get('map') ?? homeMap); cams = createCameras(W); pace.quality(q);
     if (FILM) { ui.hideAll(); $('ui').style.display = 'none'; director = createDirector(W); window.film = director; window.W = W; window.READY = true; return; }
     for (const i in looks) W.horses.wear(+i, wearOf(+i)); for (const k in env) ui.mark(k, env[k]); ui.mark('map', W.map); ui.mark('view', 'auto'); ui.mark('rate', 1); ui.follow(fav);
     audio.mute(!!ui.settings.mute); resize(); addEventListener('resize', resize);

@@ -102,7 +102,7 @@ export function createInk(quality = 1) {
     if (F) for (const s of [1, -1]) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.beginPath(); g.rect(0, (s > 0 ? 1279 : 1024) * Q, 1024 * Q, 257 * Q); g.clip(); face(g, s); F[2](p, rng(31 + b)); g.restore(); }
     if (free) for (const L of free) stroke(g, L);
     const t = new THREE.CanvasTexture(c); t.flipY = false; t.premultiplyAlpha = true; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }
-  return { blank, /** vẽ tiếp một nét lên texture đang mặc */ add(map, L, from) { stroke(map.image.getContext('2d'), L, from); map.needsUpdate = true; }, /** -> {map, fx: [phát sáng thân, bóng thân, phát sáng mặt, bóng mặt]} */
+  return { blank, /** ảnh vẽ rời, không giữ lại: dùng xong tự bỏ */ raw: (a, b) => make(a, b), /** vẽ tiếp một nét lên texture đang mặc */ add(map, L, from) { stroke(map.image.getContext('2d'), L, from); map.needsUpdate = true; }, /** -> {map, fx: [phát sáng thân, bóng thân, phát sáng mặt, bóng mặt]} */
     get(a, b, color, free, rev = 0) { if (!a && !b && !free?.length) return null; const key = [a, b, color || '', free?.length ? 'f' + rev : ''].join('|'); let e = cache.get(key); if (e) cache.delete(key); else { const x = PAINTS[a - 1]?.[3] || {}, y = FACES[b - 1]?.[3] || {}; e = { map: make(a, b, color, free), fx: [x.glow || 0, x.gloss || 0, y.glow || 0, y.gloss || 0] }; } cache.set(key, e); return e; },
     trim(used) { if (cache.size > 16) for (const [k, e] of cache) { if (used.has(e.map)) continue; e.map.dispose(); cache.delete(k); if (cache.size <= 13) break; } } };
 }

@@ -1,9 +1,11 @@
 // Rương Bão: mỗi lần chạm gọi một tia sét đánh vào ổ khoá móng ngựa, sét càng dữ thì bậc đồ càng cao và trời đổi màu theo bậc.
-// Con ngựa của người chơi chạy vòng sau rương, để lại dấu móng phát sáng. Nắp bung ra thành cơn lốc, lốc tan thì ngựa đứng đó, đã mặc món vừa mở.
+// Con ngựa của người chơi chạy vòng sau rương, để lại dấu móng phát sáng. Nắp bung ra thành cơn lốc, lốc tan thì món vừa mở lơ lửng một mình giữa mắt bão (showcase.js); riêng giống ngựa thì cả con ngựa hiện ra.
 import * as THREE from 'three';
 import { CATALOG, SETS } from './decor.js';
 import { TIERS } from './gear/data.js';
 import { fogP } from './atmosphere.js';
+import { createShowcase } from './showcase.js';
+import { breedLook } from './breeds.js';
 import gearBytes from '../public/models/gear.glb';
 
 const PI = Math.PI, TAU = PI * 2, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -29,13 +31,11 @@ export function draw(n, dry = 0, rnd = Math.random) {
 }
 /** Bộ đồ sau khi mặc món p lên bộ w: cởi lớp ngoài đang che mất món đó. */
 export function put(w, p) {
-  if (p.k === 'set') return { ...Object.fromEntries(CATALOG.map(([k]) => [k, 0])), ...SETS[p.i][2] };
+  if (p.k === 'set') return { ...Object.fromEntries(CATALOG.filter(([k]) => k !== 'breed').map(([k]) => [k, 0])), ...SETS[p.i][2] };
+  if (p.k === 'breed') return { ...breedLook(p.i), armor: 0, top: 0, pants: 0, mask: 0, paint: 0, sticker: 0, head: 0, ...(w.back > 1 ? { back: 0 } : {}) };
   const o = { [p.k]: p.i }, off = (...ks) => { for (const k of ks) if (w[k]) o[k] = 0; }; if ('top pants back mane mdye hair dye'.includes(p.k)) off('armor'); if ('hair dye'.includes(p.k)) off('mask', 'head'); if ('sticker eye shadow blush lash'.includes(p.k)) off('mask', 'armor'); if (p.k === 'hoof') off('shoes'); if (p.k === 'wrap') off('shoes', 'pants', 'top');
   if (p.k === 'paint') off('armor', 'top', 'pants', 'back'); if (p.k === 'neck') off('armor'); if (p.k === 'armor') off('top', 'pants', 'mask'); if (p.k === 'mask') off('armor'); if (p.k === 'dye' && !w.hair) o.hair = 4; if (p.k === 'mdye' && !w.mane) o.mane = 2; return o;
 }
-const V = { all: { yaw: -.85, pitch: .10, r: 5.0, y: 1.25, z: .1 }, back: { yaw: -1.25, pitch: .24, r: 4.4, y: 1.45, z: 0 }, head: { yaw: -.75, pitch: .06, r: 2.3, y: 2.06, z: 1.25 }, face: { yaw: -.92, pitch: .05, r: 1.75, y: 1.98, z: 1.38 }, neck: { yaw: -.72, pitch: .04, r: 2.9, y: 1.62, z: .85 }, low: { yaw: -1.0, pitch: .10, r: 2.7, y: .42, z: .05 }, rear: { yaw: -1.75, pitch: .08, r: 4.2, y: 1.15, z: -.45 }, mane: { yaw: -1.05, pitch: .16, r: 2.9, y: 1.95, z: .95 } };
-const VIEW = { back: 'back', bag: 'back', head: 'head', bridle: 'head', mask: 'head', hair: 'head', dye: 'head', neck: 'neck', pants: 'rear', shoes: 'low', hoof: 'low', wrap: 'low', eye: 'face', sticker: 'face', lash: 'face', shadow: 'face', blush: 'face', lip: 'head', mane: 'mane', mdye: 'mane' };
-
 const NOISE = /* glsl */`
  float h2( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
  float vn( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( h2( i ), h2( i + vec2( 1., 0. ) ), f.x ), mix( h2( i + vec2( 0., 1. ) ), h2( i + 1. ), f.x ), f.y ); }
@@ -86,6 +86,20 @@ export async function createGacha(W, { onStrike, onOpen, onReveal, onThumb, audi
   q.castShadow = q.receiveShadow = true; to.add(q); });
   const K = 1.95; lid.position.set(0, .362, -.20); lock.position.set(0, .30, .235); chest.add(lid, lock); chest.scale.setScalar(K); scene.add(chest);
   const inner = new THREE.Mesh(new THREE.PlaneGeometry(.57, .35).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0, fog: false, toneMapped: false })); inner.position.y = .30; chest.add(inner);
+  // ---------- món đồ đứng riêng giữa mắt bão, quầng sáng màu bậc phía sau
+  const SC = createShowcase(horses, glb), FLOAT = 1.35; SC.root.visible = false; scene.add(SC.root);
+  const uHalo = val(0), halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { uT, uCol, uHalo }, vertexShader: 'varying vec2 vU; void main() { vU = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }', fragmentShader: 'varying vec2 vU; uniform float uT, uHalo; uniform vec3 uCol; void main() { float r = length( vU ), a = atan( vU.y, vU.x ), ray = .5 + .5 * sin( a * 9. + uT * .35 ) * sin( a * 5. - uT * .22 ); float g = pow( max( 0., 1. - r ), 2.2 ) * .62 + pow( max( 0., 1. - r ), 1.3 ) * ray * .16; gl_FragColor = vec4( mix( uCol, vec3( 1. ), .18 ) * g * uHalo, 1. ); }' })); halo.visible = false; halo.renderOrder = -1; scene.add(halo);
+  // ---------- ảnh thẻ: vẽ món ra bộ đệm nhỏ riêng, không đụng tới khung hình chính nên không giật
+  const TN = 256, TS = new THREE.Scene(), TC = new THREE.PerspectiveCamera(24, 1, .01, 40), TH = createShowcase(horses, glb), tsun = new THREE.DirectionalLight(0xfff3e4, 3.3), themi = new THREE.HemisphereLight(0xc4d4f4, 0x4a3c34, 1.5), pics = new Map(); TS.fog = scene.fog; TS.environment = scene.environment; TS.environmentIntensity = 1.25; tsun.castShadow = true; tsun.shadow.mapSize.set(512, 512); tsun.shadow.normalBias = .02; tsun.shadow.bias = -.0006; TS.add(TH.root, tsun, tsun.target, themi);
+  const trt = new THREE.WebGLRenderTarget(TN, TN, { type: THREE.HalfFloatType, samples: 4 }), tq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, fog: false, uniforms: { t: val(trt.texture), c: val(new THREE.Color()) }, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4( position.xy, 0., 1. ); }', fragmentShader: 'varying vec2 vU; uniform sampler2D t; uniform vec3 c; void main() { vec4 x = texture2D( t, vU ); vec2 q = vU - vec2( .5, .56 ); vec3 bg = mix( c * .34 + .035, vec3( .010, .013, .022 ) + c * .035, smoothstep( .05, .70, length( q ) ) ); vec3 k = max( x.rgb, 0. ) * .92; k = ( k * ( 2.51 * k + .03 ) ) / ( k * ( 2.43 * k + .59 ) + .14 ); k = mix( bg, k, clamp( x.a, 0., 1. ) ); gl_FragColor = vec4( pow( clamp( k, 0., 1. ), vec3( 1. / 2.2 ) ), 1. ); }' })), tqs = new THREE.Scene(), clr = new THREE.Color(), vp = new THREE.Vector4(); tq.frustumCulled = false; tqs.add(tq);
+  /** Ảnh vuông của món p trên nền màu bậc. Trả về canvas mới, giữ bản gốc để lần sau khỏi vẽ lại. */
+  function thumb(p) {
+    const id = idOf(p); let o = pics.get(id); if (!o) {
+      const s = TH.set(p, baseW), th = Math.tan(TC.fov * Math.PI / 360), f = TH.fit([s.yaw], th * .82, th * .80), d = f.d, a = renderer.getClearAlpha(); TC.near = d * .02; TC.far = d * 6; TC.position.set(f.x, f.y - d * th * .04, d); TC.rotation.set(0, 0, 0); TC.updateProjectionMatrix(); TC.updateMatrixWorld(); const e = Math.max(s.h, s.w, s.d) * .75; tsun.position.set(-.55 * d, .85 * d, .95 * d); Object.assign(tsun.shadow.camera, { left: -e, right: e, top: e, bottom: -e, near: d * .2, far: d * 3 }); tsun.shadow.camera.updateProjectionMatrix(); U.uSunDir.value.copy(tsun.position).normalize(); U.uSunColor.value.set(2, 2, 2.1);
+      renderer.getClearColor(clr); renderer.setClearColor(0, 0); renderer.setRenderTarget(trt); renderer.clear(); renderer.render(TS, TC); renderer.setRenderTarget(null); tq.material.uniforms.c.value.copy(COL[p.t]); renderer.getViewport(vp); const pr = renderer.getPixelRatio(), cv = renderer.domElement; renderer.setViewport(0, 0, TN / pr, TN / pr); renderer.render(tqs, TC); renderer.setViewport(vp); renderer.setClearColor(clr, a);
+      o = document.createElement('canvas'); o.width = o.height = TN; o.getContext('2d').drawImage(cv, 0, cv.height - TN, TN, TN, 0, 0, TN, TN); pics.set(id, o); if (pics.size > 60) pics.delete(pics.keys().next().value); }
+    const c = document.createElement('canvas'); c.width = c.height = TN; c.getContext('2d').drawImage(o, 0, 0); return c;
+  }
   // ---------- lốc, bụi, tia lửa, sét
   const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }, prof = Array.from({ length: 25 }, (_, i) => new THREE.Vector2(.30 + 1.5 * (i / 24) ** 1.5, i / 24 * 6.4)), twist = [0, 2.1].map((k, i) => { const m = new THREE.Mesh(new THREE.LatheGeometry(prof.map((v) => new THREE.Vector2(v.x * (1 - i * .38), v.y)), 48), new THREE.ShaderMaterial({ ...add, side: THREE.DoubleSide, defines: { OCT: 3 }, uniforms: { uT, uCol, uOpen, uA: uTw, uK: val(k) }, vertexShader: TWISTV, fragmentShader: TWISTF })); m.frustumCulled = false; m.position.y = .5; scene.add(m); return m; });
   const pts = (n, vs, uniforms) => { const g = new THREE.BufferGeometry(), a = new Float32Array(n * 4).map(() => Math.random()); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aS', new THREE.BufferAttribute(a, 4)); const m = new THREE.Points(g, new THREE.ShaderMaterial({ ...add, uniforms, vertexShader: vs, fragmentShader: DOTF })); m.frustumCulled = false; scene.add(m); return m; };
@@ -100,16 +114,20 @@ export async function createGacha(W, { onStrike, onOpen, onReveal, onThumb, audi
   }
 
   // ---------- trạng thái
-  let on = false, me = -1, keep = null, state = 'idle', st = 0, t = 0, list = [], path = [], k = 0, level = 0, pow = 0, sp = 0, str = 0, ang = 0, jolt = 0, jv = 0, flash = 0, hitT = 9, burst = 0, shake = 0, view = V.all, cur = { ...V.all }, spin = 0, want = null, baseW = null, thumbs = 0, lockV = 0, best = null, shift = 0;
+  let on = false, me = -1, keep = null, state = 'idle', st = 0, t = 0, list = [], path = [], k = 0, level = 0, pow = 0, sp = 0, str = 0, ang = 0, jolt = 0, jv = 0, flash = 0, hitT = 9, burst = 0, shake = 0, spin = 0, spv = 0, baseW = null, thumbs = 0, lockV = 0, best = null, live = false, age = 0, dist = 0; let pre = 0, fitKey = '', fitD = 1; const rect = { x: 0, y: .1, w: 1, h: .6 }, HORSE = { w: 3.25, h: 2.5, d: 2.2, yaw: 1.0, swing: .35, pitch: 0, z: .27 };
   const cam = { p: new THREE.Vector3(0, 2.1, 6.2), l: new THREE.Vector3(0, .95, -.6) }, tint = new THREE.Color();
   const go = (s) => { state = s; st = 0; };
-  const dressed = (p) => ({ ...baseW, ...put(baseW, p) });
   function strike() { k++; const up = path[k - 1]; const rise = up > level || k === 1; level = up; flash = calm ? .25 : 1; hitT = 0; uAge.value = 0; burst = 1; jv += 2.3 + level * .35; shake = .5 + level * .12; pow = .20 + level * .16; strikeBolt(level); audio?.event({ type: 'LIGHTNING', dist: 30, gain: .55 + level * .09 }); audio?.event({ type: 'COUNT' }); onStrike?.(k, level, rise, path.length); }
   function openUp() { go('open'); flash = calm ? .2 : .6; burst = 1.4; hitT = 0; uAge.value = 0; lockV = 2.6; jv += 1.6; audio?.event({ type: 'GO' }); onOpen?.(level); }
-  function reveal() { go('show'); best = list.reduce((a, b) => (b.t > a.t ? b : a)); G.show(best); flash = calm ? .3 : 1.2; spin = .5; Object.assign(cur, view, { r: view.r * 1.5, yaw: view.yaw + .6 }); post.cut(); thumbs = list.length > 1 ? 0 : 1e9; if (best.t >= 3) audio?.event({ type: 'FINISH', place: 1 }); else audio?.event({ type: 'SPRINT' }); onReveal?.(list, best); }
-  /** Đặt ngựa đứng yên tại chỗ khoe đồ. */
-  const stand = (dt) => { sp = damp(sp, 0, 6, dt); if (sp < .05) sp = 0; horses.setPose(me, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0, vd: 0, h: 0, strides: str, state: 'race', stumble: 0, burst: 0, mud: 0, look: .12 * Math.sin(t * .5) }); };
-  const aim = (v, yaw = 0) => { const tall = C.aspect < 1, fit = tall ? (v.r > 3 ? Math.min(2.1, 1.02 / C.aspect) : 1.2) : 1.08, r = v.r * fit, c = Math.cos(v.pitch); C.position.set(Math.sin(v.yaw + yaw) * c * r, Math.max(.16, v.y + Math.sin(v.pitch) * r), v.z + Math.cos(v.yaw + yaw) * c * r); C.up.set(0, 1, 0); C.fov = 38; C.lookAt(0, v.y, v.z); };
+  function reveal() { go('show'); best = list.reduce((a, b) => (b.t > a.t ? b : a)); G.show(best); flash = calm ? .3 : 1.2; thumbs = list.length > 1 ? 0 : 1e9; if (best.t >= 3) audio?.event({ type: 'FINISH', place: 1 }); else audio?.event({ type: 'SPRINT' }); onReveal?.(list, best); }
+  /** Đặt ngựa đứng yên tại chỗ, xoay góc yaw. */
+  const stand = (dt, yaw) => { sp = damp(sp, 0, 6, dt); if (sp < .05) sp = 0; horses.setPose(me, { x: -HORSE.z * Math.sin(yaw), y: 0, z: -HORSE.z * Math.cos(yaw), yaw, pitch: 0, speed: 0, vd: 0, h: 0, strides: str, state: 'race', stumble: 0, burst: 0, mud: 0, look: .12 * Math.sin(t * .5) }); };
+  /** Máy quay đối diện món đồ, lùi vừa đủ để món nằm gọn trong ô trống của giao diện (rect, tính theo phần của màn hình). */
+  const frame = (dt) => {
+    const s = live ? HORSE : SC.size, th = Math.tan(15 * PI / 180), key = [rect.w, rect.h, C.aspect, live].join(); if (fitKey !== key) { fitKey = key; const tx = th * C.aspect * rect.w * .92, ty = th * rect.h * .88; fitD = live ? Math.max(s.h / (2 * ty), s.w / (2 * tx)) + s.d * .42 : SC.fit([-1, -.5, 0, .5, 1].map((q) => s.yaw + q * s.swing), tx, ty, false).d; } const D = fitD, y = live ? 1.20 : FLOAT, grow = calm ? 1 : 1 + 1.5 * Math.exp(-age * 5.5); dist = D * grow; age += dt; spv = damp(spv, 0, 2.2, dt); spin += spv * dt; if (Math.abs(spv) < .05) spin = damp(spin, 0, .55, dt);
+    const a = s.yaw + spin + s.swing * Math.sin(age * .62) * Math.min(1, age); if (live) stand(dt, a); else { SC.turnTo(a + (calm ? 0 : 5 * Math.exp(-age * 4.2))); SC.root.position.set(0, y + s.h * .018 * Math.sin(age * 1.5), 0); }
+    C.position.set(0, y + (live ? .22 : 0), dist); C.up.set(0, 1, 0); C.fov = 30; C.near = Math.min(.05, D * .06); C.lookAt(0, y, 0); halo.visible = true; halo.position.set(0, y, -s.d * .55 - .02); halo.scale.setScalar(Math.max(s.h, s.w) * 2.5); uHalo.value = .55 * Math.min(1, age * 3) * (.92 + .08 * Math.sin(t * 2));
+    const w = renderer.domElement.width, h = renderer.domElement.height; C.setViewOffset(w, h, (.5 - rect.x - rect.w / 2) * w, (.5 - rect.y - rect.h / 2) * h, w, h); };
   const lights = () => { tint.copy(uCol.value); hemi.color.setRGB(.40 + tint.r * pow * .7, .36 + tint.g * pow * .7, .50 + tint.b * pow * .7); hemi.intensity = 1.0 + flash * 1.4; sun.intensity = 2.8 + flash * 3.5; U.uSunColor.value.set(1.9 + flash * 2, 2.0 + flash * 2.2, 2.3 + flash * 2.6); };
   const setPP = () => Object.assign(pp, { rays: 0, warm: 0, vignette: .34, grain: .012, exposure: .98, bloom: .15, letterbox: 0, fade: 0, speed: 0, aperture: 0, flash: 0 });
 
@@ -117,20 +135,20 @@ export async function createGacha(W, { onStrike, onOpen, onReveal, onThumb, audi
     get on() { return on; }, get state() { return state; }, get level() { return level; }, get list() { return list; },
     /** i: con ngựa đang theo, w: bộ đồ đầy đủ của nó */
     enter(i, w) { if (!on) { on = true; scene.add(horses.group); post.scene = scene; keep = { rays: pp.rays, warm: pp.warm, vignette: pp.vignette, grain: pp.grain, exposure: pp.exposure, bloom: pp.bloom, flash: pp.flash }; } me = i; baseW = w; horses.horses.forEach((h, q) => { h.root.visible = q === i; }); G.reset(); },
+    /** Ô trống trên màn hình dành cho món đồ, tính theo phần: {x, y, w, h}. */
+    stage(q) { if (q) Object.assign(rect, q); },
     /** Về lại rương đóng, chờ mở. */
-    reset() { go('idle'); list = []; k = level = 0; pow = 0; uTw.value = uOpen.value = uPull.value = 0; lockV = 0; lock.position.set(0, .30, .235); lock.rotation.set(0, 0, 0); lock.visible = chest.visible = true; lid.rotation.x = 0; burst = 0; sp = 4; best = null; horses.wear(me, baseW); horses.settle(); post.cut(); },
-    leave() { if (!on) return; on = false; horses.wear(me, baseW); me = -1; W.scene.add(horses.group); post.scene = null; Object.assign(pp, keep); horses.horses.forEach((h) => { h.root.visible = true; }); fogP[3] = 1; horses.settle(); post.cut(); },
+    reset() { go('idle'); list = []; k = level = 0; pow = 0; uTw.value = uOpen.value = uPull.value = 0; lockV = 0; lock.position.set(0, .30, .235); lock.rotation.set(0, 0, 0); lock.visible = chest.visible = true; lid.rotation.x = 0; burst = 0; sp = 4; best = null; live = false; SC.root.visible = halo.visible = false; horses.horses[me].root.visible = true; C.clearViewOffset(); C.near = .05; horses.wear(me, baseW); horses.settle(); post.cut(); },
+    leave() { if (!on) return; on = false; SC.root.visible = halo.visible = false; C.clearViewOffset(); C.near = .05; C.updateProjectionMatrix(); horses.wear(me, baseW); me = -1; W.scene.add(horses.group); post.scene = null; Object.assign(pp, keep); horses.horses.forEach((h) => { h.root.visible = true; }); fogP[3] = 1; horses.settle(); post.cut(); },
     /** Bắt đầu mở: L là các món đã bốc. Tia sét đầu đánh ngay. */
-    start(L) { if (state === 'show') G.reset(); list = L; const T = Math.max(...L.map((p) => p.t)); path = [0, 0, T]; path[1] = Math.round(T * (.35 + Math.random() * .3)); path[0] = Math.min(path[1], Math.random() * 2 | 0); go('charge'); k = 0; strike(); },
+    start(L) { if (state === 'show') G.reset(); list = L; pre = 0; const T = Math.max(...L.map((p) => p.t)); path = [0, 0, T]; path[1] = Math.round(T * (.35 + Math.random() * .3)); path[0] = Math.min(path[1], Math.random() * 2 | 0); go('charge'); k = 0; strike(); },
     /** Người chơi chạm vào màn hình. Trả về true nếu có tác dụng. */
     tap() { if (state === 'charge' && st > .32) { if (k < path.length) strike(); else openUp(); st = 0; return true; } return false; },
     skip() { if (state === 'charge' || state === 'open') { level = Math.max(...list.map((p) => p.t)); pow = .20 + level * .16; reveal(); } },
-    /** Cho ngựa mặc thử món p. */
-    show(p) { best = p; horses.wear(me, dressed(p)); horses.settle(); view = V[VIEW[p.k] || 'all']; },
-    setBase(w) { baseW = w; }, shift(x) { shift = x; }, drag(dx) { spin -= dx * .008; }, tick,
+    /** Bày món p: đồ đứng một mình, giống ngựa thì hiện cả con. */
+    show(p) { best = p; live = p.k === 'breed'; fitKey = ''; age = 0; spin = spv = 0; horses.horses[me].root.visible = live; SC.root.visible = !live; if (live) { horses.wear(me, { ...Object.fromEntries(CATALOG.map(([k]) => [k, 0])), ink: 0, free: null, mane: 0, hair: 0, ...breedLook(p.i) }); horses.settle(); } else SC.set(p, baseW); post.cut(); },
+    setBase(w) { baseW = w; }, get busy() { return state === 'show' && thumbs < list.length; }, drag(dx) { spin += dx * .010; spv = clamp(dx * .5, -7, 7); }, tick, thumb,
   };
-  /** Vẽ ảnh thẻ của món p: mặc vào, chụp vuông, trả đồ cũ. */
-  function thumb(p) { const w0 = best; horses.wear(me, dressed(p)); horses.settle(); const a = C.aspect; stand(0); aim(V[VIEW[p.k] || 'all']); const cv = renderer.domElement, s = Math.min(cv.width, cv.height); C.updateProjectionMatrix(); C.updateMatrixWorld(); horses.update(0, t, W.st); post.cut(); W.render(1 / 60); const o = document.createElement('canvas'); o.width = o.height = 220; o.getContext('2d').drawImage(cv, (cv.width - s) / 2, (cv.height - s) / 2, s, s, 0, 0, 220, 220); horses.wear(me, dressed(w0)); horses.settle(); C.aspect = a; post.cut(); return o; }
   function tick(dt) {
     t += dt; st += dt; U.uTime.value += dt; uT.value = t; hitT += dt; uAge.value += dt; const rev = state === 'show';
     flash = damp(flash, 0, 7, dt); const fl = flash * (hitT < .25 ? .65 + .35 * Math.sin(hitT * 90) : 1); uFlash.value = fl; uB.value = hitT < .34 ? (1 - hitT / .34) * (.6 + .4 * Math.sin(hitT * 110)) : 0; bolt.visible = uB.value > .01; spark.visible = uAge.value < 1.6; pp.flash = 0;
@@ -138,13 +156,14 @@ export async function createGacha(W, { onStrike, onOpen, onReveal, onThumb, audi
     if (state === 'open') { const o = sm(.18, .62, st); lid.rotation.x = -2.05 * (o + .10 * Math.sin(o * PI) * Math.sin(st * 20) * Math.max(0, 1 - st)); lock.rotation.z += dt * 9 * Math.min(1, st * 4); if (st > .10) { lockV -= 9 * dt; lock.position.y = Math.max(.02, lock.position.y + lockV * dt * .7); lock.position.z += dt * 1.1; lock.rotation.x += dt * 5; } uTw.value = sm(.22, .7, st); uOpen.value = sm(.2, 1.0, st); uPull.value = sm(.1, .9, st); pow = Math.max(pow, .35 + level * .17); if (st > 1.55) reveal(); }
     else if (rev) { uTw.value = damp(uTw.value, 0, 1.9, dt); uPull.value = damp(uPull.value, .05, 1.2, dt); uOpen.value = 1; } else uPull.value = damp(uPull.value, state === 'charge' ? .12 + .10 * k : 0, 3, dt);
     // rương nảy và rung trên mặt đất
-    jv += (-jolt * 190 - jv * 9) * dt; jolt += jv * dt; if (jolt < 0) { jolt = 0; if (jv < 0) jv *= -.32; } const tr = state === 'charge' ? .004 + .004 * level : 0; chest.position.set(tr * Math.sin(t * 71), jolt * .8, tr * Math.sin(t * 83)); chest.rotation.set(jolt * .22 * Math.sin(k * 2.1), .05 * Math.sin(t * .5) + jolt * .35 * Math.sin(k * 4.7), jolt * .30 * Math.cos(k * 3.3)); inner.material.color.copy(uCol.value).multiplyScalar(uTw.value * 5); for (const m of glowM) m.emissiveIntensity = .5 + .3 * Math.sin(t * 2.4) + pow * 3 + burst * 3; chest.visible = !rev; for (const m of twist) { m.scale.setScalar(rev ? 1.55 : 1); m.visible = uTw.value > .01; }
-    if (rev) { stand(dt); for (const q in cur) cur[q] = damp(cur[q], view[q], 4.2, dt); spin = damp(spin, 0, .5, dt); aim(cur, spin + .16 * Math.sin(t * .42)); }
+    jv += (-jolt * 190 - jv * 9) * dt; jolt += jv * dt; if (jolt < 0) { jolt = 0; if (jv < 0) jv *= -.32; } const tr = state === 'charge' ? .004 + .004 * level : 0; chest.position.set(tr * Math.sin(t * 71), jolt * .8, tr * Math.sin(t * 83)); chest.rotation.set(jolt * .22 * Math.sin(k * 2.1), .05 * Math.sin(t * .5) + jolt * .35 * Math.sin(k * 4.7), jolt * .30 * Math.cos(k * 3.3)); inner.material.color.copy(uCol.value).multiplyScalar(uTw.value * 5); for (const m of glowM) m.emissiveIntensity = .5 + .3 * Math.sin(t * 2.4) + pow * 3 + burst * 3; chest.visible = !rev; sh.visible = !rev || live; for (const m of twist) { m.scale.setScalar(rev ? 1.55 : 1); m.visible = uTw.value > .01; }
+    if (rev) frame(dt);
     else { const v = state === 'idle' ? 3.6 : state === 'charge' ? 4.2 + k * 1.6 : 11; sp = damp(sp, v, 2, dt); const R = uRing.value.z, len = Math.min(7.6, 1.3 + .32 * sp); str += sp * dt / len; ang += sp * dt / R; const a = ang % TAU; uRing.value.w = a > PI ? a - TAU : a; horses.setPose(me, { x: uRing.value.x + Math.sin(ang) * R, y: 0, z: uRing.value.y + Math.cos(ang) * R, yaw: ang + PI / 2, pitch: 0, speed: sp, vd: 0, h: 0, strides: str, state: 'race', stumble: 0, burst: 0, mud: 0, look: 0 });
       const tall = C.aspect < 1, zoom = state === 'open' ? 1 - .16 * sm(0, 1.4, st) : state === 'charge' ? 1 - .05 * k : 1; cam.p.set(.25 * Math.sin(t * .3), 1.95, 6.0 * zoom * (tall ? 1.35 : 1)); cam.l.set(0, state === 'open' ? 1.0 + 1.0 * sm(.4, 1.5, st) : 1.02, -.8); C.position.copy(cam.p); C.position.x += shake * .09 * Math.sin(t * 57); C.position.y += shake * .07 * Math.sin(t * 73); C.up.set(0, 1, 0); C.fov = 40; C.lookAt(cam.l); }
-    if (shift) { const tall = C.aspect < 1; if (tall) C.rotateX(-.10 * shift); else if (rev) C.rotateY(.17 * shift); } C.updateProjectionMatrix(); C.updateMatrixWorld(); uCam.value.copy(C.position); U.uCam.value.copy(C.position); uPx.value = renderer.domElement.height * .035;
+    C.updateProjectionMatrix(); C.updateMatrixWorld(); uCam.value.copy(C.position); U.uCam.value.copy(C.position); uPx.value = renderer.domElement.height * .035;
     U.uSunDir.value.copy(sun.position).sub(sun.target.position).normalize(); sun.target.updateMatrixWorld(); lights(); U.uWet.value = .25; U.uStorm.value = U.uFlash.value = 0; U.uWind.value.set(.5 * Math.sin(t * .7), 0, .4); fogP[3] = 0; ctx.exposure = 1; setPP();
-    if (rev && thumbs < list.length && st > .45 && st - .45 > thumbs * .09) { const i = thumbs++; onThumb?.(i, thumb(list[i])); stand(0); aim(cur, spin + .16 * Math.sin(t * .42)); if (shift && C.aspect >= 1) C.rotateY(.17 * shift); C.updateProjectionMatrix(); C.updateMatrixWorld(); }
+    if (state === 'charge' && list.length > 1 && st > .45 && pre < list.length) thumb(list[pre++]);   // vẽ sẵn ảnh thẻ trong lúc chờ người chơi gọi sét, tới lúc bung ra khỏi khựng
+    if (rev && thumbs < list.length && st > .35 && st - .35 > thumbs * .06) { const i = thumbs++; onThumb?.(i, thumb(list[i])); U.uSunDir.value.copy(sun.position).sub(sun.target.position).normalize(); lights(); }
     horses.update(dt, t, W.st); horses.contacts.length = 0; W.render(dt || 1 / 60);
   }
   return G;
