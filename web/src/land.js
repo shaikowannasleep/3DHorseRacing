@@ -244,7 +244,7 @@ function groundMaterial(U, T, defs) {
  gTrans=diffuseColor.rgb*vec3(1.1,1.03,.6)*gGrass*1.15;gWrap=.5;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;')
       .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);')
-      .replace('#include <aomap_fragment>', '{float sp=mix(mix(1.,.40,smoothstep(.5,.95,gR)),.12,gGrass);reflectedLight.directSpecular*=sp;reflectedLight.indirectSpecular*=sp;}');
+      .replace('#include <aomap_fragment>', '{float sp=mix(mix(1.,.40,smoothstep(.5,.95,gR)),.12,gGrass);reflectedLight.directSpecular*=sp;reflectedLight.indirectSpecular*=sp;\n vec3 ds=reflectedLight.directSpecular;reflectedLight.directSpecular=ds/(1.+max(ds.r,max(ds.g,ds.b))*1.5);ds=reflectedLight.indirectSpecular;reflectedLight.indirectSpecular=ds/(1.+max(ds.r,max(ds.g,ds.b))*.9);}');
   };
   m.customProgramCacheKey = () => 'land' + JSON.stringify(defs);
   return m;

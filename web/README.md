@@ -30,6 +30,9 @@ Ngựa tự đua như bản Unity gốc: 12 con, 2.000 m, tất cả đều về
 |---|---|
 | `native/` | Vật lý và AI bằng C++, biên dịch sang WASM (`npm run wasm`), kiểm thử `node native/test.mjs` |
 | `src/horse.js`, `src/decor.js` | Ngựa Unity gốc với lớp da mới, khoá móng xuống đất, lò xo đuôi và đồ trang trí |
+| `src/hair.js`, `src/smooth.js` | Tóc và bờm từng lọn khối có số đo thật (cm, mm, số lọn); làm mịn lưới da mà giữ nguyên đỉnh gốc |
+| `src/tailor.js`, `src/wardrobe.js` | Quần áo cắt từ da ngựa, mang cùng trọng số xương nên không hở khi chạy |
+| `src/studio.js`, `src/photo.js` | Phòng chụp bản vẽ, quay video; máy ảnh tự do dùng được cả giữa cuộc đua (phím P) |
 | `src/world.js`, `src/atmosphere.js`, `src/fx.js`, `src/prints.js` | Thời tiết, gió, trời, bụi, bùn, mưa, dấu móng |
 | `src/cameras.js`, `src/main.js`, `src/ui.js` | Góc máy, vòng lặp, giao diện khán giả |
 | `src/director.js` | Phim intro chạy trong game |

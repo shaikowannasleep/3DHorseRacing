@@ -275,15 +275,15 @@ export async function create(ctx) {
   }
   const env = (a) => a < 0 || a > .95 ? 0 : a < .05 ? .35 * a / .05 : Math.exp(-(a - .05) * 7) + (a > .16 ? .75 * Math.exp(-(a - .16) * 11) : 0) + (a > .33 ? .5 * Math.exp(-(a - .33) * 6) : 0);
 
-  const col = new THREE.Color(), HAZE = [new THREE.Color(.36, .34, .34), new THREE.Color(.20, .195, .19)], SUNIN = [new THREE.Color(1.30, .68, .29), new THREE.Color(1.05, .50, .20)], STORM = [new THREE.Color(.20, .19, .19), new THREE.Color(.050, .052, .053)];
+  const col = new THREE.Color(), HAZE = [new THREE.Color(.36, .34, .34), new THREE.Color(.20, .195, .19)], SUNIN = [new THREE.Color(.80, .47, .24), new THREE.Color(.66, .35, .17)], STORM = [new THREE.Color(.20, .19, .19), new THREE.Color(.050, .052, .053)];
   const ZEN = [new THREE.Color(.055, .135, .29), new THREE.Color(.045, .075, .115)], MID = [new THREE.Color(.30, .42, .54), new THREE.Color(.19, .205, .215)];
   const put = (o, a, b, t, m = 1) => { fogP[o] = lerp(a.r, b.r, t) * m; fogP[o + 1] = lerp(a.g, b.g, t) * m; fogP[o + 2] = lerp(a.b, b.b, t) * m; };
   let lastEl = -1;
   function apply(st) {
     const s = mood.storm; if (mood.sunElevation !== lastEl) { lastEl = mood.sunElevation; setSun(lastEl); }
     U.uStorm.value = s; U.uWet.value = mood.wet; ctx.exposure = mood.exposure;
-    const I = lerp(11.5, 8.2, s) * mood.sun; const low = clamp01((14 - mood.sunElevation) / 12); col.setRGB(1, lerp(.76, .60, low), lerp(.50, .30, low)); sun.color.copy(col); sun.intensity = I; const sc = U.uSunColor.value; sc.isColor ? sc.setRGB(col.r * I, col.g * I, col.b * I) : sc.set(col.r * I, col.g * I, col.b * I);
-    const f = U.uFlash.value; hemi.intensity = .25 + f * .7; hemi.color.setRGB(lerp(.35, .7, f), lerp(.48, .82, f), lerp(.62, 1, f)); scene.environmentIntensity = lerp(1, .9, s) * (1 + f * .3);
+    const I = lerp(7.4, 5.4, s) * mood.sun; const low = clamp01((14 - mood.sunElevation) / 12); col.setRGB(1, lerp(.76, .60, low), lerp(.50, .30, low)); sun.color.copy(col); sun.intensity = I; const sc = U.uSunColor.value; sc.isColor ? sc.setRGB(col.r * I, col.g * I, col.b * I) : sc.set(col.r * I, col.g * I, col.b * I);
+    const f = U.uFlash.value; hemi.intensity = .45 + f * .7; hemi.color.setRGB(lerp(.35, .7, f), lerp(.48, .82, f), lerp(.62, 1, f)); scene.environmentIntensity = lerp(1.35, 1.2, s) * (1 + f * .3);
     fogP[0] = sunDir.x; fogP[1] = sunDir.y; fogP[2] = sunDir.z; fogP[3] = 1; put(4, SUNIN[0], SUNIN[1], s, .08 + .92 * mood.sun); fogP[7] = api.fog.density * (1 + .9 * s); put(8, HAZE[0], HAZE[1], s); fogP[11] = api.fog.falloff;
     put(12, STORM[0], STORM[1], s, 1); fogP[12] += f * .016; fogP[13] += f * .021; fogP[14] += f * .03; fogP[15] = lerp(.35, 1, sm(0, .6, s)); 
     loc.uZen.value.lerpColors(ZEN[0], ZEN[1], s); loc.uMid.value.lerpColors(MID[0], MID[1], s); loc.uK.value = lerp(3.1, 1, Math.pow(s, .8)); loc.uBreak.value = brk;

@@ -6,23 +6,26 @@ import { createAudio, renderIntroScore } from './audio.js';
 import { createDirector, CUES, DURATION } from './director.js';
 import { CATALOG, wearDefault } from './decor.js';
 import { COATS, SILKS } from './horse.js';
-import { createStudio, startRecorder, saveFile, ANGLES, POSES, RATIOS } from './studio.js';
+import { createPhoto, LENS } from './photo.js';
+import { measure, DYE_COLORS } from './hair.js';
+import { createStudio, startRecorder, saveFile, ANGLES, POSES, RATIOS, LUX } from './studio.js';
 import { PERSONAS } from './sim.js';
-import { frame, toWorld, MAPS } from './course.js';
+import { frame, toWorld, height, onBridge, MAPS } from './course.js';
 
 const Q = new URLSearchParams(location.search), MANUAL = Q.has('manual'), FILM = Q.has('film');
 const audio = createAudio(), $ = (id) => document.getElementById(id), mobile = matchMedia('(pointer:coarse)').matches, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const SKINS = [0, '#f2efe6', '#e3cfa6', '#c98d4b', '#8a4b22', '#4a2a18', '#1a1618', '#8f959c', '#f3a6c0', '#e0353f', '#f08a24', '#e9c832', '#4fae54', '#2a8fd0', '#5b46c9', '#28d3c4'];
 const hex = (h) => '#' + h.toString(16).padStart(6, '0'), pairs = (o) => Object.entries(o).map(([k, v]) => [k, v.name ?? v[0]]), parse = (k, d) => { try { return JSON.parse(store.get(k, '')) ?? d; } catch { return d; } };
-let studio, ratio = 'wide', shotFile = null, W, cams, mode = 'load', seed = 3 + (Date.now() % 9973), count = 0, auto = true, scale = 1, stopScore = null, introT = 0, lastCount = -1, director, slow = 1, rate = 1, rateWas = 1, fin = '', finT = 0, titleCut = 0, titleShot = -1, titleTo = 8;
+let studio, photoCam, from = '', slim = false, ratio = innerHeight > innerWidth ? 'tall' : 'wide', shotFile = null, W, cams, mode = 'load', seed = 3 + (Date.now() % 9973), count = 0, auto = true, scale = 1, stopScore = null, introT = 0, lastCount = -1, director, slow = 1, rate = 1, rateWas = 1, fin = '', finT = 0, titleCut = 0, titleShot = -1, titleTo = 8;
 let fav = clamp(+store.get('fav', 0) || 0, 0, 11), wins = parse('wins', []), looks = parse('looks', {}); let homeMap = MAPS[store.get('map', '')] ? store.get('map', '') : 'valley'; const env = { weather: 'storm', wind: 'tail', hour: 'dusk', ...parse('env', {}) };
 
-const ui = createUI({ roster: ROSTER, maps: pairs(MAPS), weathers: pairs(WEATHERS), winds: pairs(WINDS), hours: pairs(HOURS), views: VIEWS, catalog: CATALOG, angles: [...Object.entries(ANGLES).map(([k, v]) => [k, v.n]), ['spin', 'Tự xoay']], poses: pairs(POSES), ratios: pairs(RATIOS), skins: SKINS, swatches: SILKS.map((s) => [hex(s.a), hex(s.b)]) }, {
+const ui = createUI({ roster: ROSTER, maps: pairs(MAPS), weathers: pairs(WEATHERS), winds: pairs(WINDS), hours: pairs(HOURS), views: VIEWS, catalog: CATALOG, angles: [...Object.entries(ANGLES).map(([k, v]) => [k, v.n]), ['spin', 'Tự xoay']], poses: pairs(POSES), ratios: pairs(RATIOS), skins: SKINS, lens: LENS, swatches: SILKS.map((s) => [hex(s.a), hex(s.b)]) }, {
   start: () => { audio.unlock(); race(); }, restart: () => race(), title: () => title(), stable: () => stable(), intro: () => playIntro(), skipIntro: () => endIntro(),
   pause: () => { if (mode === 'race') { mode = 'pause'; audio.pause(true); } }, resume: () => { if (mode === 'pause') { mode = 'race'; audio.pause(false); last = performance.now(); } },
-  closeup: (k) => studio?.on && studio.angle(k), photo: () => photo(), record: () => record(), save: () => shotFile && saveFile(shotFile.blob, shotFile.name).then(() => ui.shot(null, 'Đã lưu.'), () => ui.shot(null, 'Chưa lưu được. Hãy bấm lại và đồng ý tải về.')),mute: (b) => audio.mute(b), quality: (q) => setQuality(q), tick: (k) => audio.tick(k), pick, follow, drag: (x, y) => { if (mode === 'stable') studio.drag(x, y); else cams.drag(x, y); },
-  zoom: (k) => { if (mode === 'stable') studio.zoom(k); else cams.zoom(k); },
-  random: () => dress({ ...Object.fromEntries(CATALOG.map(([k, , l]) => [k, Math.random() * l.length | 0])), mask: Math.random() < .8 ? 0 : 1 + (Math.random() * 2 | 0), skin: Math.random() < .6 ? 0 : SKINS[1 + Math.random() * (SKINS.length - 1) | 0], ht: .7 + Math.random(), hm: .7 + Math.random(), sw: Math.random() * SILKS.length | 0 }), plain: () => { delete looks[fav]; dress(); }, swatch: (i) => dress({ sw: i }),
+  closeup: (k) => { if (studio?.on) { studio.angle(k); ui.mark('st-view', k); } }, photo: () => shoot(), snap: () => snap(), unsnap: () => unsnap(), unlens: () => { photoCam.reset(); ui.lens(photoCam.values); }, lens: (k, v) => photoCam.set(k, v), key: (c, down) => photoCam?.key(c, down), pan: (x, y) => { if (mode === 'photo') photoCam.pan(x, y); }, panel: (open) => { slim = !open; }, record: () => record(), save: () => shotFile && saveFile(shotFile.blob, shotFile.name).then(() => ui.shot(null, 'Đã lưu.'), () => ui.shot(null, 'Chưa lưu được. Hãy bấm lại và đồng ý tải về.')),
+  mute: (b) => audio.mute(b), quality: (q) => setQuality(q), tick: (k) => audio.tick(k), pick, follow, drag: (x, y) => { if (mode === 'photo') photoCam.orbit(x, y); else if (mode === 'stable') studio.drag(x, y); else cams.drag(x, y); },
+  zoom: (k) => { if (mode === 'photo') photoCam.zoom(k); else if (mode === 'stable') studio.zoom(k); else cams.zoom(k); },
+  random: () => dress({ ...Object.fromEntries(CATALOG.map(([k, , l]) => [k, Math.random() * l.length | 0])), mask: Math.random() < .8 ? 0 : 1 + (Math.random() * 2 | 0), skin: Math.random() < .6 ? 0 : SKINS[1 + Math.random() * (SKINS.length - 1) | 0], ht: .7 + Math.random() * .8, hm: .7 + Math.random() * .8, tt: .8 + Math.random() * .6, tm: .8 + Math.random() * .6, nt: 1, nm: 1, sw: Math.random() * SILKS.length | 0 }), plain: () => { delete looks[fav]; dress(); }, swatch: (i) => dress({ sw: i }),
 });
 
 // ---------- lựa chọn của người xem
@@ -31,7 +34,7 @@ function pick(k, v) {
   if (k in env) { env[k] = v; store.set('env', JSON.stringify(env)); ui.mark(k, v); W.setEnv({ [k]: v }); }
   else if (k === 'view') { cams.set(v); ui.mark('view', v); }
   else if (k === 'rate') { const L = RATES.map((r) => +r[0]); setRate(v === 'toggle' ? (rate ? 0 : rateWas || 1) : v === 'up' || v === 'down' ? L[clamp(L.indexOf(rate) + (v === 'up' ? 1 : -1), 0, L.length - 1)] : +v); }
-  else if (k === 'st-view') { studio.angle(v); ui.mark(k, v); } else if (k === 'st-pose') { studio.setPose(v); ui.mark(k, v); } else if (k === 'st-ratio') { ratio = v; ui.mark(k, v); }
+  else if (k === 'st-view') { studio.angle(v); ui.mark(k, v); } else if (k === 'st-pose') { studio.setPose(v); ui.mark(k, v); } else if (k === 'st-ratio') { ratio = v; ui.mark(k, v); ui.ratio(aspect()); }
   else if (k.startsWith('w-')) dress({ [k.slice(2)]: String(v)[0] === '#' ? v : +v });
 }
 /** Đổi bản đồ: dựng lại cảnh sau màn hình chờ rồi trở về đúng chỗ đang xem. */
@@ -44,17 +47,33 @@ function follow(i) { fav = i; store.set('fav', i); W.sim.follow(i); ui.follow(i,
 
 // ---------- trang trí: mỗi con nhớ bộ đồ riêng
 const wearOf = (i) => { const o = looks[i] || {}, s = SILKS[o.sw ?? i]; return { ...wearDefault(i, SILKS[i]), ...o, a: s.a, b: s.b, c: s.c }; };
-function dress(o) { if (o) { looks[fav] = { ...looks[fav], ...o }; } if (o !== null) store.set('looks', JSON.stringify(looks)); const w = wearOf(fav); if (o !== null) W.horses.wear(fav, w); ui.stable(fav, w, wins[fav] ? `Đã thắng ${wins[fav]} cuộc` : COATS[fav].desc || 'Chưa thắng cuộc nào', looks[fav]?.sw ?? fav); }
+const lin = (c) => '#' + c.map((x) => Math.round(255 * Math.min(1, x <= .0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - .055)).toString(16).padStart(2, '0')).join('');
+/** Màu đang có trên ngựa, để ô chọn màu mở ra đúng màu đó. */
+const tint = (v, i) => typeof v === 'string' ? v.split(',') : DYE_COLORS[v] ? DYE_COLORS[v].slice(1, 3).map(lin) : [hex(COATS[i].m), hex(COATS[i].mt)];
+const looksOf = (i, w) => ({ dims: { hair: measure(true, w.hair), mane: measure(false, w.mane) }, colors: { dye: tint(w.dye, i), mdye: tint(w.mdye, i), skin: [w.skin || hex(COATS[i].b)] } });
+function dress(o) { if (o) { looks[fav] = { ...looks[fav], ...o }; } if (o !== null) store.set('looks', JSON.stringify(looks)); const w = wearOf(fav); if (o !== null) W.horses.wear(fav, w); ui.stable(fav, w, wins[fav] ? `Đã thắng ${wins[fav]} cuộc` : COATS[fav].desc || 'Chưa thắng cuộc nào', looks[fav]?.sw ?? fav, looksOf(fav, w)); }
 function stable() {
-  mode = 'stable'; stopScore?.(); stopScore = null; audio.pause(false); audio.music('title'); studio ??= createStudio(W); W.sim.follow(fav); dress(null); studio.enter(fav); ui.mark('st-pose', studio.pose); ui.mark('st-ratio', ratio); last = performance.now();
+  mode = 'stable'; stopScore?.(); stopScore = null; audio.pause(false); audio.music('title'); studio ??= createStudio(W); W.sim.follow(fav); dress(null); studio.enter(fav); ui.mark('st-view', 'three'); ui.mark('st-pose', studio.pose); ui.mark('st-ratio', ratio); last = performance.now();
 }
-function stableTick(dt) { studio.enter(fav); const tall = innerHeight > innerWidth, plain = studio.busy; studio.tick(dt, plain || tall ? 0 : -.17, !plain && tall ? -.13 : 0); }
+function stableTick(dt) { studio.enter(fav); const tall = innerHeight > innerWidth, plain = studio.busy; const open = !plain && !slim; shift = damp(shift, open ? 1 : 0, 9, dt || 1); studio.tick(dt, plain || tall ? 0 : -.13 * shift, !plain && tall ? -.13 * shift : 0); }
+let shift = 1;
 /** Đổi khung hình của canvas sang tỉ lệ xuất, chạy fn rồi trả lại như cũ. */
 function framed(k = 1) { const [, w, h] = RATIOS[ratio], cv = $('gl'); cv.style.objectFit = 'contain'; cv.style.background = '#0a1d45'; W.resize(w, h, k); W.post.cut(); }
 function unframe() { $('gl').style.objectFit = $('gl').style.background = ''; resize(); W.post.cut(); }
 const stamp = (ext) => `vo-bao-${name(fav).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-')}-${Date.now() % 1e6}.${ext}`;
-function photo() {
-  if (studio.busy) return; framed(1.5); studio.tick(0); $('gl').toBlob((b) => { unframe(); if (b) { shotFile = { blob: b, name: stamp('png') }; ui.shot(b, ''); } }, 'image/png');
+const aspect = () => { const [, w, h] = RATIOS[ratio]; return w / h; };
+// ---------- chụp ảnh tự do: trong phòng chụp ngựa vẫn cử động, ngoài đường đua thì cả cuộc đua đứng hình
+const subject = () => from === 'stable' ? { x: 0, y: 0, z: studio.z, yaw: 0 } : W.sim.horses[fav];
+function snap() {
+  if (mode !== 'race' && mode !== 'stable' || studio?.busy) return; from = mode; mode = 'photo'; const inS = from === 'stable'; if (!inS) audio.pause(true); photoCam ??= createPhoto(W);
+  photoCam.open(subject(), inS ? { roam: 3.5, far: 10, exposure: LUX, floor: () => .08 } : { roam: 60, far: 60, floor: (x, z) => onBridge(W.sim.horses[fav].s) ? W.sim.horses[fav].y - .9 : height(x, z) + .15 }, inS ? studio.z : 0);
+  if (inS) studio.free = (dt, z) => photoCam.apply(dt, subject(), z, aspect()); ui.ratio(aspect()); ui.mark('st-ratio', ratio); ui.photo(photoCam.values, inS);
+}
+function unsnap() { if (mode !== 'photo') return; photoCam.close(); W.post.cut(); if (from === 'stable') { studio.free = null; mode = 'stable'; dress(null); } else { mode = 'race'; audio.pause(false); ui.resume(); last = performance.now(); } }
+/** Vẽ một khung của chế độ chụp. */
+function photoTick(dt) { if (from === 'stable') { studio.tick(dt); return; } photoCam.apply(dt, subject(), 0, aspect()); W.update(0, W.sim.player.s); W.render(1); }
+function shoot() {
+  if (mode !== 'photo') return; framed(2); photoTick(0); audio.tick('press'); $('gl').toBlob((b) => { unframe(); if (b) { shotFile = { blob: b, name: stamp('png') }; ui.shot(b, ''); } }, 'image/png');
 }
 function record() {
   if (studio.busy) return; framed(1); studio.tick(0); const R = startRecorder($('gl')); if (!R) { unframe(); ui.shot(null, 'Trình duyệt này không quay được video. Hãy dùng Chrome, Edge hoặc Safari bản mới.'); return; }
@@ -115,12 +134,12 @@ function endIntro() { director?.stop(); if (homeMap !== W.map) { mode = 'wait'; 
 let last = 0, acc = 0, frames = 0;
 function step(dt) {
   if (mode === 'intro') { introT += dt; if (introT >= DURATION) { endIntro(); return; } director.frame(introT, dt); W.render(dt); return; }
-  if (mode === 'stable') return stableTick(dt);
+  if (mode === 'stable') return stableTick(dt); if (mode === 'photo') return photoTick(dt);
   if (mode === 'pause' || mode === 'load' || mode === 'wait') return;
   let sdt = dt; if (mode === 'title') titleTick(dt); else if (mode === 'res') { W.sim.step(dt); W.sim.drain(); W.pose(dt); cams.update(dt, W.sim.player, cams.view === 'free' ? '' : 'tower'); } else sdt = raceTick(dt);
-  W.update(sdt, W.sim.player.s); W.render(sdt || 1);                    // dừng hình: coi như phơi sáng dài để không nhoè chuyển động
+  if (!sdt) W.post.params.shutter = 0; W.update(sdt, W.sim.player.s); W.render(sdt || 1);                    // dừng hình: coi như phơi sáng dài để không nhoè chuyển động
 }
-function adapt(ms) { if (studio?.busy) return;                         // giữ khung hình mượt: hạ độ phân giải trước, hạ chất lượng sau
+function adapt(ms) { if (studio?.busy || mode === 'photo') return;      // giữ khung hình mượt: hạ độ phân giải trước, hạ chất lượng sau
   if (!auto || document.hidden) return; acc += ms; if (++frames < 45) return; const m = acc / frames; acc = frames = 0;
   if (m > 22 && scale > .6) { scale = Math.max(.6, scale * (m > 34 ? .75 : .88)); resize(); } else if (m > 27 && W.ctx.quality > 0) { W.setQuality(W.ctx.quality - 1); scale = .8; resize(); } else if (m < 12.5 && scale < 1) { scale = Math.min(1, scale * 1.08); resize(); }
 }
@@ -136,7 +155,7 @@ function loop(now) { requestAnimationFrame(loop); const ms = now - last; last = 
     for (const i in looks) W.horses.wear(+i, wearOf(+i)); for (const k in env) ui.mark(k, env[k]); ui.mark('map', W.map); ui.mark('view', 'auto'); ui.mark('rate', 1); ui.follow(fav);
     audio.mute(!!ui.settings.mute); resize(); addEventListener('resize', resize);
     title(); ui.loading(.96); titleTick(.016); W.update(.016); W.render(.016); await audio.prepare(); ui.loading(1);
-    window.toWorld = toWorld; window.game = { W, ui, cams, step, race, title, stable, playIntro, pick, follow, get mode() { return mode; } }; title(); window.READY = true;
+    window.toWorld = toWorld; window.game = { W, ui, cams, get studio() { return studio; }, get photo() { return photoCam; }, snap, shoot, unsnap, step, race, title, stable, playIntro, pick, follow, get mode() { return mode; } }; title(); window.READY = true;
     if (!MANUAL) requestAnimationFrame((n) => { last = n; loop(n); });
   } catch (e) { console.error(e.stack || e); ui.loading(1, 'Trình duyệt này không chạy được WebGL 2. Hãy thử Chrome hoặc Safari bản mới.'); }
 })();

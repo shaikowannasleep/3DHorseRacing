@@ -16,13 +16,13 @@ void main(){ float c0 = coc( vUv ); vec3 s = texture2D( tS, vUv ).rgb; float w =
  for ( int i = 0; i < N; i++ ) { float r = sqrt( ( float( i ) + .5 ) / float( N ) ), a = ph + float( i ) * 2.39996; vec2 u = vUv + vec2( cos( a ), sin( a ) ) * r * R * e; float c = coc( u ); float cc = c > c0 ? min( abs( c ), abs( c0 ) + 1. ) : abs( c ); float k = smoothstep( r * 14. - 1.5, r * 14. + .5, cc ); s += min( texture2D( tS, u ).rgb, 24. ) * k; w += k; } gl_FragColor = vec4( s / w, 1. ); }`;
 // bloom: xuống 13 mẫu (tầng đầu khử đốm sáng), lên lều 3x3
 const DOWN = HEAD + `uniform sampler2D tS; uniform vec2 uE; uniform float uFirst; vec3 t( float x, float y ) { vec3 c = texture2D( tS, vUv + vec2( x, y ) * uE ).rgb; return dot( c, c ) < 1e9 ? min( c, 40. ) : vec3( 0. ); }
-void main(){ vec3 a = t( -1., -1. ), b = t( 1., -1. ), c = t( -1., 1. ), d = t( 1., 1. ), e = t( 0., 0. ); if ( uFirst > .5 ) { vec4 w = 1. / ( 1. + vec4( lum( a ), lum( b ), lum( c ), lum( d ) ) ); float we = 1. / ( 1. + lum( e ) ); vec3 r = ( a * w.x + b * w.y + c * w.z + d * w.w + e * we ) / ( w.x + w.y + w.z + w.w + we ); float l = lum( r ); gl_FragColor = vec4( r * smoothstep( .55, 2.2, l ) , 1. ); }
+void main(){ vec3 a = t( -1., -1. ), b = t( 1., -1. ), c = t( -1., 1. ), d = t( 1., 1. ), e = t( 0., 0. ); if ( uFirst > .5 ) { vec4 w = 1. / ( 1. + vec4( lum( a ), lum( b ), lum( c ), lum( d ) ) ); float we = 1. / ( 1. + lum( e ) ); vec3 r = ( a * w.x + b * w.y + c * w.z + d * w.w + e * we ) / ( w.x + w.y + w.z + w.w + we ); float l = lum( r ); gl_FragColor = vec4( r * smoothstep( 1.1, 3.4, l ) , 1. ); }
  else { vec3 g = t( -2., 0. ) + t( 2., 0. ) + t( 0., -2. ) + t( 0., 2. ); gl_FragColor = vec4( ( a + b + c + d ) * .155 + e * .14 + g * .06, 1. ); } }`;
 const UP = HEAD + `uniform sampler2D tS; uniform vec2 uE; uniform float uK; vec3 t( float x, float y ) { return texture2D( tS, vUv + vec2( x, y ) * uE ).rgb; }
 void main(){ gl_FragColor = vec4( ( t( 0., 0. ) * 4. + ( t( -1., 0. ) + t( 1., 0. ) + t( 0., -1. ) + t( 0., 1. ) ) * 2. + t( -1., -1. ) + t( 1., -1. ) + t( -1., 1. ) + t( 1., 1. ) ) / 16. * uK, 1. ); }`;
 // tia nắng: lấy mặt nạ trời sáng rồi quét về phía mặt trời, hai lượt
 const RAY = HEAD + `uniform sampler2D tS, tD; uniform vec2 uSun; uniform float uLen, uMask, uAsp; void main(){ vec2 d = ( uSun - vUv ) * uLen / float( N ), u = vUv + d * ign( gl_FragCoord.xy ); vec3 s = vec3( 0. );
- for ( int i = 0; i < N; i++, u += d ) { vec3 c = texture2D( tS, u ).rgb; if ( uMask > .5 ) { vec2 q = ( u - uSun ) * vec2( uAsp, 1. ); c = clamp( c - .9, 0., 5. ) * step( .999999, texture2D( tD, u ).r ) * exp( -dot( q, q ) * 9. ) * step( 0., u.y ) * step( u.y, 1. ); } s += c; } gl_FragColor = vec4( s / float( N ), 1. ); }`;
+ for ( int i = 0; i < N; i++, u += d ) { vec3 c = texture2D( tS, u ).rgb; if ( uMask > .5 ) { vec2 q = ( u - uSun ) * vec2( uAsp, 1. ); c = clamp( c - 1.1, 0., 3. ) * step( .999999, texture2D( tD, u ).r ) * exp( -dot( q, q ) * 9. ) * step( 0., u.y ) * step( u.y, 1. ); } s += c; } gl_FragColor = vec4( s / float( N ), 1. ); }`;
 const COMP = HEAD + POS + /* glsl */`
 uniform sampler2D tS, tB, tR, tA, tN; uniform vec2 uRes, uSun; uniform mat4 uV2W, uPrevVP; uniform vec3 uCam; uniform vec4 uMP[12]; uniform vec3 uMV[12];
 uniform float uMN, uBlur, uShut, uRadial, uBloom, uRays, uAO, uExp, uCon, uSat, uVig, uGrain, uCA, uTime, uFade, uFlashP, uBox, uRain, uFlare, uWarm, uAspT;
@@ -58,6 +58,7 @@ void main(){
   if ( uFlare > .002 ) { vec2 ax = ( uSun - .5 ), p; vec3 fl = vec3( 0. ); for ( int i = 0; i < 3; i++ ) { float k = i == 0 ? -.45 : i == 1 ? -.95 : .35, r = i == 0 ? .055 : i == 1 ? .13 : .03; p = ( uv - .5 - ax * k ) * vec2( asp, 1. ); float l = length( p ) / r; fl += ( smoothstep( 1., .85, l ) * ( .25 + .75 * l * l * l ) ) * ( i == 0 ? vec3( .5, .8, .55 ) : i == 1 ? vec3( .9, .45, .25 ) : vec3( .4, .6, 1. ) ) * .035; }
     p = ( uv - uSun ) * vec2( asp, 1. ); fl += vec3( 1., .62, .3 ) * exp( -abs( p.y ) * 190. ) * exp( -abs( p.x ) * 3.2 ) * .16; float dirt = texture2D( tN, uv * vec2( asp, 1. ) * 1.3 ).g * texture2D( tN, uv * 3.1 + .3 ).r; fl += bl * smoothstep( .28, .7, dirt ) * .30; s += fl * uFlare; }
 #endif
+  { float pk = max( s.r, max( s.g, s.b ) ) * uExp; if ( pk > 2. ) s *= ( 2. + ( pk - 2. ) / ( 1. + ( pk - 2. ) * .28 ) ) / pk; }
   s = s * uExp + uFlashP * vec3( .75, .85, 1. ); s *= 1. - uVig * smoothstep( .12, .95, dot( c * vec2( 1.05, 1.2 ), c * vec2( 1.05, 1.2 ) ) * 2.2 );
   float L = lum( s ); s = max( mix( vec3( L ), s, uSat ), 0. ); 
   vec3 x = agx( s ); float l = lum( x ); // chia tông trong không gian log: bóng xanh ngọc, sáng vàng
@@ -74,7 +75,7 @@ export function createPost(renderer, scene, camera, ctx = {}) {
   const mat = (fs, uniforms, defines = {}, extra = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
   const uPI = { value: new THREE.Matrix4() }, uP = { value: new THREE.Matrix4() }, tD = V(), tS = V(), uRes = v2(), uSun = v2(), uAsp = n1(1.78);
   const params = {
-    exposure: .94, bloom: .16, rays: .34, contrast: .52, saturation: 1.06, warm: 1, vignette: .42, grain: .035, ca: .35, ao: .85, flare: .8,
+    exposure: 1.02, bloom: .07, rays: .13, contrast: .40, saturation: 1.02, warm: .7, vignette: .26, grain: .025, ca: .2, ao: .85, flare: .22, adapt: .30,
     speed: 0, shutter: .5, focus: 6, aperture: 0, letterbox: 0, letterboxAspect: 2.39, fade: 0, flash: 0, rainLens: null, sunDir: null };
   const M = {
     ao: mat(AO, { tD, uPI, uP, uR: v2() }, { N: 10 }), dof: mat(DOF, { tD, tS: V(), uPI, uR: uRes, uF: n1(6), uAp: n1(0) }, { N: 44 }),
@@ -91,7 +92,7 @@ export function createPost(renderer, scene, camera, ctx = {}) {
     const D = M.comp.defines, set = (k, on, v = '') => { if (on) D[k] = v; else delete D[k]; }; D.TAPS = [1, 6, 8, 18][q]; set('RAYS', q >= 1); set('USE_AO', q >= 2); set('CA3', q >= 1); set('LENS', q >= 3); M.comp.needsUpdate = true; M.ao.defines.N = q >= 3 ? 20 : 10; M.ao.needsUpdate = true; hist = false;
   }
   const pass = (m, rt) => { mesh.material = m; renderer.setRenderTarget(rt); renderer.render(qs, qc); };
-  let hist = false; const pv = new THREE.Matrix4(), vp = new THREE.Matrix4(), s3 = new THREE.Vector3(), s4 = new THREE.Vector4(), info = { calls: 0, triangles: 0 }; let cutFlag = false;
+  let hist = false, expo = 1; const pv = new THREE.Matrix4(), vp = new THREE.Matrix4(), s3 = new THREE.Vector3(), s4 = new THREE.Vector4(), info = { calls: 0, triangles: 0 }; let cutFlag = false;
   const post = {
     params, info, scene: null,                                        // scene: cảnh thay thế (phòng chụp)
     /** Gọi khi cắt cảnh để motion blur không kéo vệt. */
@@ -108,7 +109,7 @@ export function createPost(renderer, scene, camera, ctx = {}) {
       const d = M.down.uniforms, u = M.up.uniforms; let from = src, fw = W, fh = H; for (let i = 0; i < mips.length; i++) { d.tS.value = from; d.uE.value.set(1 / fw, 1 / fh); d.uFirst.value = i ? 0 : 1; pass(M.down, mips[i]); from = mips[i].texture; fw = mips[i].width; fh = mips[i].height; }
       for (let i = mips.length - 1; i > 0; i--) { u.tS.value = mips[i].texture; u.uE.value.set(1 / mips[i].width, 1 / mips[i].height); u.uK.value = .92; pass(M.up, mips[i - 1]); }
       const rays = rtR.length && sunOn > .01 ? p.rays * sunOn : 0; if (rays > 0) { const r = M.ray.uniforms; r.tS.value = src; r.uMask.value = 1; r.uLen.value = .22; pass(M.ray, rtR[0]); r.tS.value = rtR[0].texture; r.uMask.value = 0; r.uLen.value = .75; pass(M.ray, rtR[1]); }
-      C.tS.value = src; C.tB.value = mips[0].texture; C.tR.value = rtR[1]?.texture || mips[0].texture; C.uBloom.value = p.bloom; C.uRays.value = rays; C.uFlare.value = rays > 0 ? p.flare * sunOn * sunVis() : 0; C.uAO.value = p.ao; C.uExp.value = p.exposure * (ctx.exposure ?? 1) * 1.0; C.uCon.value = p.contrast; C.uSat.value = p.saturation; C.uWarm.value = p.warm; C.uVig.value = p.vignette; C.uGrain.value = q ? p.grain : p.grain * .5; C.uCA.value = p.ca; C.uTime.value = U.uTime?.value || 0; C.uFade.value = p.fade; C.uFlashP.value = p.flash; C.uBox.value = p.letterbox; C.uAspT.value = p.letterboxAspect; C.uRain.value = p.rainLens ?? Math.max(0, (U.uStorm?.value || 0) - .3) * 1.2;
+      C.tS.value = src; C.tB.value = mips[0].texture; C.tR.value = rtR[1]?.texture || mips[0].texture; C.uBloom.value = p.bloom; C.uRays.value = rays; C.uFlare.value = rays > 0 ? p.flare * sunOn * sunVis() : 0; C.uAO.value = p.ao; { const g = post.scene || !sd ? 0 : Math.max(0, -s3.z), w = 1 - p.adapt * Math.pow(g, 3); expo = hist && !cutFlag ? expo + (w - expo) * Math.min(1, dt * 2.5) : w; } C.uExp.value = p.exposure * (ctx.exposure ?? 1) * expo; C.uCon.value = p.contrast; C.uSat.value = p.saturation; C.uWarm.value = p.warm; C.uVig.value = p.vignette; C.uGrain.value = q ? p.grain : p.grain * .5; C.uCA.value = p.ca; C.uTime.value = U.uTime?.value || 0; C.uFade.value = p.fade; C.uFlashP.value = p.flash; C.uBox.value = p.letterbox; C.uAspT.value = p.letterboxAspect; C.uRain.value = p.rainLens ?? Math.max(0, (U.uStorm?.value || 0) - .3) * 1.2;
       // motion blur: tái chiếu camera, vùng ngựa trừ vận tốc riêng của từng con
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); C.uV2W.value.copy(camera.matrixWorld); C.uPrevVP.value.copy(hist && !cutFlag ? pv : vp); pv.copy(vp); hist = true; cutFlag = false; C.uRadial.value = q ? p.speed : 0; const f = Math.min(2, 1 / 60 / Math.max(dt, 1e-4)); C.uShut.value = q >= 1 ? p.shutter * (q >= 3 ? 1 : f) : 0; // tương đương 60 fps để không nhoè khi tụt khung
       const mv = ctx.movers; if (mv && C.uShut.value > 0) { C.uMN.value = mv.n; C.uMP.value.set(mv.pos); for (let i = 0; i < mv.n; i++) for (let k = 0; k < 3; k++) C.uMV.value[i * 3 + k] = mv.vel[i * 4 + k] * dt; } else C.uMN.value = 0;
