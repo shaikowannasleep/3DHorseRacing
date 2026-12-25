@@ -1,4 +1,4 @@
-// Phòng chụp kiểu bản vẽ kỹ thuật (blueprint): lưới ô ly quanh con ngựa, xoay tự do, chụp ảnh và quay video ngắn nhiều góc.
+// Phòng chụp kiểu bản vẽ kỹ thuật (blueprint): lưới ô ly quanh con dê, xoay tự do, chụp ảnh và quay video ngắn nhiều góc.
 import * as THREE from 'three';
 import { fogP } from './atmosphere.js';
 
@@ -13,7 +13,7 @@ export const LUX = .88, CLIP = 12;                                             /
 /** Kịch bản video: [góc đầu, góc cuối, số giây] */
 const CUTS = [[{ ...ANGLES.three, yaw: -1.25, r: 6 }, { ...ANGLES.three, yaw: -.45, r: 4.7 }, 2.6], [{ ...ANGLES.face, yaw: -1.15 }, { ...ANGLES.face, yaw: -.45, r: 2 }, 2.2], [{ ...ANGLES.side, z: -.7, r: 4.4 }, { ...ANGLES.side, z: .8, r: 4.4 }, 2.2], [{ ...ANGLES.back, yaw: 2.6 }, { ...ANGLES.back, yaw: 3.5 }, 1.8], [ANGLES.three, { ...ANGLES.three, yaw: 1.1, pitch: .5, r: 6.2 }, 3.2]];
 
-// Tường và sàn nhận đúng cái đèn đang chiếu con ngựa: vũng sáng ấm dưới chân, tường xa chìm dần, nên ngựa và phòng cùng một ánh sáng.
+// Tường và sàn nhận đúng cái đèn đang chiếu con dê: vũng sáng ấm dưới chân, tường xa chìm dần, nên dê và phòng cùng một ánh sáng.
 const KEY = new THREE.Vector3(-4.2, 6.4, 4.4), WARM = [1, .955, .89];
 const GRID = /* glsl */`varying vec3 vP; varying vec3 vN; uniform vec3 uO, uKey;
  float ln( vec2 p, float w ) { vec2 e = max( fwidth( p ), 1e-5 ), a = abs( fract( p - .5 ) - .5 ), l = 1. - smoothstep( e * w * .5, e * ( w * .5 + 1. ), a ); l *= 1. - smoothstep( .25, .6, e ); return max( l.x, l.y ); }

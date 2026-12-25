@@ -1,5 +1,5 @@
-// Rương Bão: mỗi lần chạm gọi một tia sét đánh vào ổ khoá móng ngựa, sét càng dữ thì bậc đồ càng cao và trời đổi màu theo bậc.
-// Con ngựa của người chơi chạy vòng sau rương, để lại dấu móng phát sáng. Nắp bung ra thành cơn lốc, lốc tan thì món vừa mở lơ lửng một mình giữa mắt bão (showcase.js); riêng giống ngựa thì cả con ngựa hiện ra.
+// Rương Bão: mỗi lần chạm gọi một tia sét đánh vào ổ khoá móng dê, sét càng dữ thì bậc đồ càng cao và trời đổi màu theo bậc.
+// Con dê của người chơi chạy vòng sau rương, để lại dấu móng phát sáng. Nắp bung ra thành cơn lốc, lốc tan thì món vừa mở lơ lửng một mình giữa mắt bão (showcase.js); riêng giống dê thì cả con dê hiện ra.
 import * as THREE from 'three';
 import { CATALOG, SETS } from './decor.js';
 import { TIERS } from './gear/data.js';
@@ -46,9 +46,9 @@ const SKYF = /* glsl */`varying vec3 vD; uniform float uT, uPow, uFlash; uniform
   float n = fbm( q * 1.7 ), m = fbm( q * 3.1 + n * 1.6 + 4. ), arm = .5 + .5 * sin( atan( p.y, p.x ) * 3. + 5. / ( r + .3 ) + uT * .35 + n * 3. ), c = smoothstep( .28, .86, n * .62 + m * .38 + arm * .16 );
   float eye = exp( -r * r * 5.5 ), rim = exp( -pow( ( r - .42 ) * 4.2, 2. ) ); vec3 dark = mix( vec3( .010, .014, .026 ), vec3( .070, .084, .115 ), c ), col = dark + uCol * ( .030 + .36 * uPow ) * ( rim * ( .25 + c ) + .16 * c * c / ( 1. + r * .55 ) );
   col += mix( vec3( .55, .68, .9 ), uCol, .55 ) * eye * ( .12 + .9 * uPow ) + uFlash * vec3( .55, .66, .95 ) * ( .12 + c * .9 ) * ( .25 + exp( -r * .7 ) ); float hz = exp( -max( d.y, 0. ) * 7. ); return mix( col, vec3( .032, .040, .058 ) + uCol * .06 * uPow + uFlash * .10, hz * .8 ); }`;
-// đất: bùn ướt, vũng nước soi trời, vòng dấu móng cháy sáng sau lưng con ngựa, sóng nước toả ra mỗi lần sét đánh
+// đất: bùn ướt, vũng nước soi trời, vòng dấu móng cháy sáng sau lưng con dê, sóng nước toả ra mỗi lần sét đánh
 const GROUNDF = /* glsl */`uniform vec3 uCam; uniform vec4 uRing, uHit; ${SKYF.replace('varying vec3 vD;', 'varying vec3 vP;')}
- float shoe( vec2 p ) { p.y -= .012; float a = atan( p.x, p.y ), r = length( p * vec2( 1., .88 ) ), d = abs( r - .058 ) - .016; return max( d, abs( a ) - 2.45 ); }
+ float shoe( vec2 p ) { p.x = abs( p.x ) - .036; p.x -= p.y * -.16; return ( length( p / vec2( .030, .070 ) ) - 1. ) * .030; }
  void main() { vec2 p = vP.xz; float dd = length( p - uCam.xz ), n = fbm( p * 1.3 ), f = fbm( p * 7. ), pud = smoothstep( .44, .56, n + .10 * exp( -dot( p, p ) * .12 ) ), e = .05; float hx = fbm( ( p + vec2( e, 0. ) ) * 7. ) - f, hz = fbm( ( p + vec2( 0., e ) ) * 7. ) - f;
   float rl = length( p ), age = uHit.x, rp = 0.; for ( int i = 0; i < 3; i++ ) { float w = rl - age * 5.2 + float( i ) * .42; rp += sin( w * 22. ) * exp( -w * w * 34. ) * exp( -age * 1.7 ) * smoothstep( 0., .05, age ); }
   vec3 nn = normalize( vec3( -hx * mix( 1.5, .05, pud ) + p.x / max( rl, .1 ) * rp * .35, 1., -hz * mix( 1.5, .05, pud ) + p.y / max( rl, .1 ) * rp * .35 ) ), v = normalize( vP - uCam ), r = reflect( v, nn ); r.y = abs( r.y );
@@ -69,7 +69,7 @@ export async function createGacha(W, { onStrike, onOpen, onReveal, onThumb, audi
   const { ctx, camera: C, horses, post, renderer } = W, U = ctx.U, scene = new THREE.Scene(), pp = post.params, OCT = [3, 4, 5, 5][ctx.quality] ?? 4, val = (value) => ({ value }); scene.fog = new THREE.FogExp2(0, 0);
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, lin = (h) => new THREE.Color(h), COL = TIERS.map(([, c]) => { const k = lin(c), m = Math.max(k.r, k.g, k.b); return k.multiplyScalar(1 / m); });
   const uT = val(0), uCol = val(COL[0].clone()), uPow = val(0), uFlash = val(0), uHit = val(new THREE.Vector4(9, 0, 1, 0)), uRing = val(new THREE.Vector4(0, -5.2, 3.4, 0)), uCam = val(new THREE.Vector3()), uOpen = val(0), uTw = val(0), uPull = val(0), uAge = val(9), uPx = val(20), base = { uT, uCol, uPow, uFlash };
-  // đèn: cùng số lượng với phòng chụp để dùng lại shader ngựa
+  // đèn: cùng số lượng với phòng chụp để dùng lại shader dê
   const sun = new THREE.DirectionalLight(0xcfdcff, 2.2), hemi = new THREE.HemisphereLight(0x8fa4cc, 0x1a1512, .55); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 24 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.position.set(-3.5, 9, 6.5); sun.target.position.set(0, 0, -2); scene.add(sun, sun.target, hemi);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, defines: { OCT }, uniforms: base, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * viewMatrix * vec4( position + cameraPosition, 1. ); }', fragmentShader: SKYF + ' void main() { gl_FragColor = vec4( sky( normalize( vD ) ), 1. ); }' })); dome.frustumCulled = false; dome.renderOrder = -2; scene.add(dome);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(34, 64).rotateX(-PI / 2), new THREE.ShaderMaterial({ defines: { OCT }, uniforms: { ...base, uHit, uRing, uCam }, vertexShader: WVERT, fragmentShader: GROUNDF })); scene.add(ground);
@@ -120,7 +120,7 @@ export async function createGacha(W, { onStrike, onOpen, onReveal, onThumb, audi
   function strike() { k++; const up = path[k - 1]; const rise = up > level || k === 1; level = up; flash = calm ? .25 : 1; hitT = 0; uAge.value = 0; burst = 1; jv += 2.3 + level * .35; shake = .5 + level * .12; pow = .20 + level * .16; strikeBolt(level); audio?.event({ type: 'LIGHTNING', dist: 30, gain: .55 + level * .09 }); audio?.event({ type: 'COUNT' }); onStrike?.(k, level, rise, path.length); }
   function openUp() { go('open'); flash = calm ? .2 : .6; burst = 1.4; hitT = 0; uAge.value = 0; lockV = 2.6; jv += 1.6; audio?.event({ type: 'GO' }); onOpen?.(level); }
   function reveal() { go('show'); best = list.reduce((a, b) => (b.t > a.t ? b : a)); G.show(best); flash = calm ? .3 : 1.2; thumbs = list.length > 1 ? 0 : 1e9; if (best.t >= 3) audio?.event({ type: 'FINISH', place: 1 }); else audio?.event({ type: 'SPRINT' }); onReveal?.(list, best); }
-  /** Đặt ngựa đứng yên tại chỗ, xoay góc yaw. */
+  /** Đặt dê đứng yên tại chỗ, xoay góc yaw. */
   const stand = (dt, yaw) => { sp = damp(sp, 0, 6, dt); if (sp < .05) sp = 0; horses.setPose(me, { x: -HORSE.z * Math.sin(yaw), y: 0, z: -HORSE.z * Math.cos(yaw), yaw, pitch: 0, speed: 0, vd: 0, h: 0, strides: str, state: 'race', stumble: 0, burst: 0, mud: 0, look: .12 * Math.sin(t * .5) }); };
   /** Máy quay đối diện món đồ, lùi vừa đủ để món nằm gọn trong ô trống của giao diện (rect, tính theo phần của màn hình). */
   const frame = (dt) => {
@@ -133,7 +133,7 @@ export async function createGacha(W, { onStrike, onOpen, onReveal, onThumb, audi
 
   const G = {
     get on() { return on; }, get state() { return state; }, get level() { return level; }, get list() { return list; },
-    /** i: con ngựa đang theo, w: bộ đồ đầy đủ của nó */
+    /** i: con dê đang theo, w: bộ đồ đầy đủ của nó */
     enter(i, w) { if (!on) { on = true; scene.add(horses.group); post.scene = scene; keep = { rays: pp.rays, warm: pp.warm, vignette: pp.vignette, grain: pp.grain, exposure: pp.exposure, bloom: pp.bloom, flash: pp.flash }; } me = i; baseW = w; horses.horses.forEach((h, q) => { h.root.visible = q === i; }); G.reset(); },
     /** Ô trống trên màn hình dành cho món đồ, tính theo phần: {x, y, w, h}. */
     stage(q) { if (q) Object.assign(rect, q); },
@@ -145,7 +145,7 @@ export async function createGacha(W, { onStrike, onOpen, onReveal, onThumb, audi
     /** Người chơi chạm vào màn hình. Trả về true nếu có tác dụng. */
     tap() { if (state === 'charge' && st > .32) { if (k < path.length) strike(); else openUp(); st = 0; return true; } return false; },
     skip() { if (state === 'charge' || state === 'open') { level = Math.max(...list.map((p) => p.t)); pow = .20 + level * .16; reveal(); } },
-    /** Bày món p: đồ đứng một mình, giống ngựa thì hiện cả con. */
+    /** Bày món p: đồ đứng một mình, giống dê thì hiện cả con. */
     show(p) { best = p; live = p.k === 'breed'; fitKey = ''; age = 0; spin = spv = 0; horses.horses[me].root.visible = live; SC.root.visible = !live; if (live) { horses.wear(me, { ...Object.fromEntries(CATALOG.map(([k]) => [k, 0])), ink: 0, free: null, mane: 0, hair: 0, ...breedLook(p.i) }); horses.settle(); } else SC.set(p, baseW); post.cut(); },
     // ----- phim intro (director.js): film(dt) giành máy quay; gọi sét, mở nắp và bày món đúng lúc nhạc cần
     film: null, dim: 1, ring(a) { ang = a; }, none: Object.fromEntries(CATALOG.map(([k]) => [k, 0])), get hits() { return k; }, hit(l) { if (state !== 'charge') go('charge'); path[k] = l; strike(); st = 0; }, open: () => openUp(),

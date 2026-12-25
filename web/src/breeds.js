@@ -1,81 +1,134 @@
-// Giống ngựa: màu lông, hoa văn vẽ theo khối cơ thể (vằn, đốm, khoang, vện), kiểu bờm, lông cổ chân, sừng và cánh có sẵn. Lưới ngựa giữ nguyên, chỉ thay "bộ da".
+// Giống dê: màu lông, hoa văn vẽ theo khối cơ thể (vằn, đốm, khoang, vện), kiểu bờm, lông cổ chân, sừng và cánh có sẵn. Dáng, sừng, tai, râu lấy theo số đo trong g.
 import { STYLES, MANES } from './hair.js';
 
-/** Kiểu hoa văn, khớp với BREED_MAIN bên dưới. */
-const Z = { vằn: 1, beo: 2, khăn: 3, khoang: 4, vỡ: 5, vện: 6, dun: 7, tànnhang: 8, báo: 9, ngânhà: 10, nứt: 11, tấm: 12, gốm: 13, ngọc: 14, cầuvồng: 15, hươu: 16, lửa: 17, quagga: 18, vảy: 19 };
-const WH = 0xd8d4cc, BK = 0x0b0a0a, k = (b, d, l, pt, pa, m, mt, mz, o = {}) => ({ b, d, l, pt, pa, m, mt, mz, dap: .1, socks: [0, 0, 0, 0], face: 0, ...o });
-const white = (o) => k(0xcfcac2, 0xb0aaa0, 0xddd9d2, 0xc4beb4, .2, 0xd4d0c8, 0xe6e3dd, 0xb08e86, { dap: 0, ...o }), black = (o) => k(0x0a0909, 0x040404, 0x14110f, 0x040404, .9, 0x050505, 0x0d0c0d, 0x080707, { dap: .04, ...o }), bay = (b, d, l, o) => k(b, d, l, 0x080606, 1, 0x070505, 0x130d0a, 0x1a100c, o);
-const zeb = (o) => k(0xd8d2c4, 0xc8bfae, 0xe2ddd2, 0xd8d2c4, 0, 0x14100e, 0x1c1614, 0x120f0e, { dap: 0, ...o });
+/** Kiểu hoa văn, khớp với BREED_MAIN bên dưới. haimàu: nửa trước màu a (ranh giới z, độ nghiêng). sọcmặt: hai sọc từ mắt xuống mõm, cẳng chân, bụng cùng màu a. */
+const Z = { vằn: 1, beo: 2, khăn: 3, khoang: 4, vỡ: 5, vện: 6, dun: 7, tànnhang: 8, báo: 9, ngânhà: 10, nứt: 11, tấm: 12, gốm: 13, ngọc: 14, cầuvồng: 15, hươu: 16, lửa: 17, quagga: 18, vảy: 19, haimàu: 20, sọcmặt: 21 };
+const WH = 0xd8d4cc, BK = 0x0b0a0a, k = (b, d, l, pt, pa, m, mt, mz, o = {}) => ({ b, d, l, pt, pa, m, mt, mz, dap: 0, socks: [0, 0, 0, 0], face: 0, ...o });
+const white = (o) => k(0xd6d1c8, 0xbcb5aa, 0xe4e0d8, 0xc8c2b8, .2, 0xd4d0c8, 0xe6e3dd, 0xc89a90, o), black = (o) => k(0x0d0c0c, 0x050505, 0x181412, 0x050505, .9, 0x070707, 0x100e0f, 0x0a0909, o), brown = (b, d, l, o) => k(b, d, l, 0x120d0a, .8, d, b, 0x1c1410, o), solid = (b, d, l, o) => k(b, d, l, b, .1, d, l, 0x3a2a24, o);
+const zeb = (o) => k(0xd8d2c4, 0xc8bfae, 0xe2ddd2, 0xd8d2c4, 0, 0x14100e, 0x1c1614, 0x120f0e, o);
 /**
- * n tên, t bậc, c bảng lông, p [kiểu, tham số 1, tham số 2], a / e màu hoạ tiết và màu phụ, em phát sáng, sheen ánh lông, metal, rough, rim viền sáng, bare: không có sợi lông (đá, sứ, kim loại)
+ * Giống dê có thật: tên và quốc gia theo danh sách giống dê của Wikipedia (List of goat breeds) và trang riêng từng giống.
+ * n tên, q quốc gia, t bậc, c bảng lông, p [kiểu, tham số 1, tham số 2], a / e màu hoạ tiết và màu phụ, em phát sáng, sheen ánh lông, metal, rough, rim viền sáng, bare: không có sợi lông (đá, sứ, kim loại)
+ * g dáng (goat/shape.js, goat/parts.js): h kiểu sừng (0 = không sừng), hs cỡ sừng, hc màu sừng, e kiểu tai, es cỡ tai, ec màu tai, bd dài râu, wa mấu cổ, fl lông dài (1 váy lông, 2 lọn xoăn), len dài lông, fc màu lông dài, ro gồ sống mũi, nl dài cổ, nt dày cổ, hl dài đầu, be bụng, w bề ngang
  * eye [màu, kiểu mắt], mane / hair kiểu mặc định, md [kiểu nhuộm, chân, ngọn, khối ba], horn / wing món gắn sẵn, feath màu lông cổ chân
  */
-const B = [
-  // ---------- ngựa vằn
-  { n: 'Ngựa vằn đồng cỏ', t: 3, c: zeb(), p: [Z.vằn, .112, .02], a: 0x0e0b0a, e: 0x9a7450, mane: 'Cắt ngắn', hair: 'Húi cua', md: [4, [.012, .010, .009], [.78, .75, .68]] },
-  { n: 'Ngựa vằn Grevy', t: 4, c: zeb(), p: [Z.vằn, .058, -.05], a: 0x0c0a0a, e: 0xe9e4d8, mane: 'Cắt ngắn', hair: 'Húi cua', md: [4, [.012, .010, .009], [.80, .78, .72]] },
-  { n: 'Ngựa vằn quagga', t: 4, c: k(0x7a4c2c, 0x54321c, 0xa87c54, 0xe0d8c8, .9, 0x3a2416, 0x5a3c26, 0x1a1210, { dap: 0 }), p: [Z.quagga, .105, 0], a: 0x2c190e, e: 0xe0d4bc, mane: 'Cắt ngắn', hair: 'Húi cua', md: [4, [.05, .022, .012], [.62, .52, .38]] },
-  { n: 'Ngựa lai vằn', t: 2, c: bay(0x8a5a30, 0x5e3a1c, 0xb08050), p: [Z.vằn, .078, .42], a: 0x24140c, e: 0x8a5a30 },
-  { n: 'Ngựa vằn vàng kim', t: 4, c: zeb({ b: 0xf2e6cc, d: 0xe6d4ae, l: 0xfaf4e6 }), p: [Z.vằn, .104, .06], a: 0xb8812e, e: 0xe8cc94, sheen: 1, mane: 'Cắt ngắn', hair: 'Húi cua', md: [4, [.48, .25, .05], [.90, .82, .62]], eye: [0x4a8ad0, 0] },
-  { n: 'Ngựa vằn hồng', t: 3, c: zeb({ b: 0xf6d8e2, d: 0xf0c4d4, l: 0xfcecf2, mz: 0x8a3458 }), p: [Z.vằn, .112, .04], a: 0xc82a72, e: 0xf6a8c4, mane: 'Cắt ngắn', hair: 'Húi cua', md: [4, [.58, .024, .17], [.92, .62, .74]] },
-  // ---------- một màu
-  { n: 'Ngựa ô', t: 1, c: black(), sheen: .8, mane: 'Rủ một bên', hair: 'Tự nhiên' },
-  { n: 'Ngựa ô Friesian', t: 3, c: black(), sheen: 1.3, mane: 'Gợn sóng', hair: 'Gợn sóng dài', feath: 0x0a0909 },
-  { n: 'Ngựa bạch', t: 2, c: white(), mane: 'Bờm dài', hair: 'Tự nhiên' },
-  { n: 'Ngựa xích thố', t: 4, c: k(0x9a2410, 0x641006, 0xc04824, 0x3a0c06, .5, 0xa81c0c, 0xd84a1c, 0x3a120c, { socks: [.2, .2, .2, .2], face: 1 }), sheen: 1.2, mane: 'Bờm bay', hair: 'Vuốt bồng' },
-  { n: 'Ngựa hồng', t: 0, c: bay(0x84421c, 0x56280e, 0xb06a34, { socks: [0, .22, 0, .28], face: 1 }) },
-  { n: 'Ngựa tía', t: 0, c: bay(0x4a140c, 0x280906, 0x702416) },
-  { n: 'Ngựa kim', t: 1, c: k(0xb4b2ae, 0x8a8886, 0xd8d6d2, 0x1a181a, .9, 0x100f12, 0x26242a, 0x201c1e, { dap: .3 }) },
-  { n: 'Ngựa Bắc Hà', t: 1, c: bay(0x94683a, 0x684420, 0xbc9460), p: [Z.dun, 1, 0], a: 0x1c120c, e: 0x1c120c, mane: 'Cắt ngắn', hair: 'Mái ngố' },
-  { n: 'Ngựa vàng kim', t: 1, c: k(0xc48a3a, 0x9a6424, 0xe2b870, 0xc48a3a, .2, 0xe8dcc0, 0xf8f2e2, 0x5a4034, { dap: .3, socks: [.24, 0, .3, .3], face: 2 }), sheen: .6, mane: 'Thác đổ' },
-  { n: 'Ngựa da nai', t: 0, c: bay(0xb98e52, 0x8c6430, 0xd8b47e) },
-  { n: 'Ngựa kem mắt xanh', t: 2, c: k(0xd8c4a0, 0xc2aa80, 0xe6d8bc, 0xd8c4a0, .1, 0xe0d6c2, 0xece6da, 0xd8a498, { dap: 0 }), sheen: .5, eye: [0x5ab0e8, 0] },
-  { n: 'Ngựa nâu gan', t: 0, c: k(0x3a180c, 0x200c06, 0x5c2a14, 0x2a1008, .4, 0x44200f, 0x6a381c, 0x1c0e0a, { face: 1 }) },
-  { n: 'Ngựa Akhal-Teke ánh kim', t: 4, c: k(0xb98a48, 0x8c6228, 0xd8b678, 0x7a5228, .4, 0xe0c898, 0xf0e0c0, 0x4a3428, { dap: .05 }), sheen: 1.7, eye: [0xc08a3a, 0], mane: 'Húi cua', hair: 'Tự nhiên' },
-  { n: 'Ngựa Haflinger', t: 1, c: k(0xa8662a, 0x7c4416, 0xc88a4a, 0xa8662a, .2, 0xe8dac0, 0xf6f0e0, 0x4a2c1e, { face: 2 }), mane: 'Rủ hai bên', hair: 'Rẽ ngôi giữa', feath: 0xd8b888 },
-  { n: 'Ngựa sô-cô-la bờm bạc', t: 2, c: k(0x3a2218, 0x20120c, 0x64442e, 0x140c08, .8, 0xc8c4bc, 0xeeeae2, 0x18100c, { dap: .55 }), sheen: .6, mane: 'Bờm dài', hair: 'Mái bay' },
-  // ---------- xám, lang, đốm, khoang
-  { n: 'Ngựa xám đốm tròn', t: 2, c: k(0x86888c, 0x4e5056, 0xc8cacc, 0x222226, .9, 0x58595e, 0xc0c0c2, 0x222024, { dap: 1 }), mane: 'Bờm dài' },
-  { n: 'Ngựa xám tàn nhang', t: 1, c: k(0xd6d2ca, 0xb8b4ac, 0xeae6e0, 0x9a948c, .4, 0xc8c4bc, 0xeeeae4, 0x4a4240, { dap: 0 }), p: [Z.tànnhang, .034, .5], a: 0x6a4430, e: 0x3a2a24 },
-  { n: 'Ngựa lang xanh', t: 1, c: k(0x4c525c, 0x262a32, 0x7c828c, 0x0a0a0c, 1, 0x0c0c10, 0x24262c, 0x101012, { roan: .95 }) },
-  { n: 'Ngựa lang dâu', t: 1, c: k(0xa86a5c, 0x7c4234, 0xcc988c, 0x5c2a1c, .7, 0x6a3020, 0xa05c44, 0x4a2820, { roan: .9, face: 2 }) },
-  { n: 'Ngựa đốm beo Appaloosa', t: 3, c: white({ mz: 0x6a4c48 }), p: [Z.beo, .115, .36], a: 0x1c100c, e: 0x4a2a1a, mane: 'Cắt ngắn', md: [1, [.10, .06, .04], [.72, .68, .60]] },
-  { n: 'Ngựa Appaloosa hông tuyết', t: 2, c: bay(0x5c2c16, 0x36170a, 0x8a5030), p: [Z.khăn, .095, .30], a: 0x3c1c10, e: 0xe8e2d8 },
-  { n: 'Ngựa khoang nâu trắng', t: 1, c: k(0x7c3c1a, 0x54240e, 0xa45c30, 0x7c3c1a, .1, 0x5a2a14, 0xe8e2d6, 0x3a2018, { face: 2 }), p: [Z.khoang, .33, .50], a: 0xe6e0d6, mane: 'Bờm dài' },
-  { n: 'Ngựa khoang đen trắng', t: 2, c: black({ face: 1 }), p: [Z.khoang, .30, .47], a: 0xe8e4dc, mane: 'Bờm dài', md: [1, [.01, .01, .01], [.78, .75, .70]] },
-  { n: 'Ngựa khoang mặt trắng', t: 2, c: bay(0x86431c, 0x5a2a10, 0xae6c3a), p: [Z.vỡ, .46, .50], a: 0xe6e0d6, eye: [0x6ab4e4, 0] },
-  { n: 'Ngựa bò sữa', t: 2, c: white({ mz: 0xd89a94 }), p: [Z.khoang, .42, .53], a: 0x0c0b0b, mane: 'Cắt ngắn', md: [1, [.012, .011, .011], [.05, .05, .05]] },
-  { n: 'Ngựa vện', t: 3, c: bay(0x8e5a2a, 0x643a18, 0xb4824c), p: [Z.vện, .050, .1], a: 0x1c0e08 },
-  // ---------- ngựa hoang, ngựa kéo
-  { n: 'Ngựa hoang Mông Cổ', t: 3, c: k(0xb08044, 0x8a5c2a, 0xe0c69a, 0x20140e, .9, 0x1c120c, 0x30201a, 0xe0d2ba, { dap: 0 }), p: [Z.dun, 1, .7], a: 0x20140e, e: 0xe4d2ae, mane: 'Cắt ngắn', hair: 'Cạo sạch' },
-  { n: 'Ngựa Fjord Na Uy', t: 2, c: k(0xd0b080, 0xac8a5a, 0xe6d2ac, 0x4a3828, .5, 0x1c1614, 0xe8dcc0, 0x4a3c34, { dap: 0 }), p: [Z.dun, 1, 0], a: 0x241a14, e: 0xe6d2ac, mane: 'Mohican', md: [1, [.022, .016, .014], [.76, .68, .52]] },
-  { n: 'Ngựa kéo Clydesdale', t: 3, c: bay(0x6a3216, 0x44200c, 0x96562c, { socks: [.60, .60, .66, .66], face: 3 }), mane: 'Rủ một bên', feath: 0xe8e2d8 },
-  { n: 'Ngựa kéo Shire đen', t: 3, c: black({ socks: [.55, .55, .62, .62], face: 3 }), sheen: .7, mane: 'Bờm dài', feath: 0xe8e4dc },
-  { n: 'Ngựa Digan lông chân', t: 4, c: black({ socks: [.5, .5, .5, .5], face: 3 }), p: [Z.khoang, .27, .50], a: 0xece8e0, mane: 'Thác đổ', hair: 'Gợn sóng dài', md: [1, [.012, .011, .011], [.82, .80, .74]], feath: 0xeeeae2 },
-  // ---------- mượn áo thú rừng
-  { n: 'Ngựa da hổ', t: 3, c: k(0xd4761c, 0xb4560e, 0xf2c484, 0xd4761c, 0, 0x1c0e08, 0xe0862a, 0x5a2a18, { dap: 0 }), p: [Z.vện, .120, .55], a: 0x140a06, eye: [0xe8b020, 1] },
-  { n: 'Ngựa da báo', t: 3, c: k(0xcc9648, 0xa8722c, 0xf0d8a8, 0xcc9648, 0, 0x5a3818, 0xcc9648, 0x2c1a10, { dap: 0 }), p: [Z.báo, .82, 0], a: 0x1c100a, eye: [0xa8c040, 1] },
-  { n: 'Ngựa hươu cao cổ', t: 3, c: k(0xecd6a8, 0xdcc08a, 0xf6e8c8, 0xecd6a8, 0, 0x5a3014, 0x8a5226, 0x5a4038, { dap: 0 }), p: [Z.hươu, .165, .16], a: 0x8a4a1c, e: 0x6a3410, mane: 'Cắt ngắn', hair: 'Húi cua' },
-  // ---------- một sừng, có cánh
-  { n: 'Ngựa một sừng trắng', t: 5, c: white({ mz: 0xe8b4c0 }), sheen: 1, rim: .25, a: 0xcfe0ff, eye: [0x58a8f0, 0], mane: 'Sóng lớn', hair: 'Gợn sóng dài', md: [2, [.86, .62, .92], [.60, .78, 1.0], [.95, .86, .96]], horn: 'Sừng kỳ lân', feath: 0xf4f0f4 },
-  { n: 'Ngựa một sừng đen', t: 5, c: black(), sheen: 1.4, rim: .5, a: 0x7a3cff, eye: [0xa050ff, 2], mane: 'Sóng lớn', hair: 'Gợn sóng dài', md: [1, [.012, .006, .03], [.30, .08, .72]], horn: 'Sừng kỳ lân', hc: [0x2a2434, 0xa050ff, 0x9a5cff], feath: 0x181420 },
-  { n: 'Ngựa một sừng cầu vồng', t: 5, c: white({ mz: 0xf0b8cc }), p: [Z.cầuvồng, .55, 0], a: 0xffffff, em: .05, sheen: .8, eye: [0xff60b0, 5], mane: 'Sóng lớn', hair: 'Gợn sóng dài', md: [3, [1, 0, 0], [0, 0, 1]], horn: 'Sừng kỳ lân', hc: [0xffe27a, 0xff7ac0, 0xffffff] },
-  { n: 'Thiên mã', t: 5, c: white(), sheen: .8, mane: 'Bờm bay', hair: 'Tự nhiên', wing: 'Cánh thiên thần', eye: [0x5a9ce0, 0] },
-  { n: 'Thiên mã một sừng', t: 5, c: white({ b: 0xf2e8d6, d: 0xdccba8, l: 0xfcf6ea, mz: 0xd8a890 }), sheen: 1.6, rim: .3, a: 0xffe2a0, mane: 'Sóng lớn', hair: 'Gợn sóng dài', md: [1, [.72, .44, .10], [.98, .86, .56]], horn: 'Sừng kỳ lân', hc: [0xffe7a8, 0xd8a62a, 0xffffff], wing: 'Cánh thiên thần', eye: [0xe8b040, 2] },
-  { n: 'Hắc mã cánh quỷ', t: 5, c: black(), p: [Z.nứt, .70, .3], a: 0xff2a10, e: 0x0a0808, em: .55, mane: 'Đinh lớn', md: [1, [.03, .003, .003], [.75, .02, .01]], wing: 'Cánh quỷ', eye: [0xff2010, 2] },
-  // ---------- thần thoại, vật liệu lạ
-  { n: 'Ngựa sắt Thánh Gióng', t: 5, c: k(0x8c9098, 0x5c6068, 0xaeb4bc, 0x3a3e46, .3, 0x2a1408, 0xff7a1c, 0x2a2c32, { dap: 0 }), p: [Z.tấm, .27, .175], a: 0xff5a10, em: 1.1, metal: 1, rough: .38, bare: 1, mane: 'Bờm bay', md: [1, [.85, .10, .01], [1, .55, .06]], eye: [0xff7a18, 2] },
-  { n: 'Ngựa chín hồng mao', t: 5, c: k(0xeee4d4, 0xdcc8ac, 0xfaf4ea, 0xc8321c, .9, 0xb01810, 0xff6a28, 0xa83020, { dap: 0, face: 0 }), rim: .25, a: 0xff8040, sheen: 1, mane: 'Sư tử', hair: 'Xù bông', feath: 0xc01c10, eye: [0xe04018, 0] },
-  { n: 'Long mã', t: 5, c: k(0x1c6a58, 0x0e3c34, 0xd8c890, 0xb8862a, .5, 0xc0281a, 0xf0a030, 0xb8862a, { dap: 0 }), p: [Z.vảy, 1.25, 0], a: 0x1a7462, e: 0xe0b04a, sheen: .8, rough: .34, mane: 'Bờm bay', hair: 'Vuốt bồng', md: [1, [.50, .03, .02], [.95, .45, .06]], horn: 'Sừng rồng', eye: [0xffb020, 1], feath: 0xd89a30 },
-  { n: 'Ngựa lửa địa ngục', t: 5, c: black({ mz: 0x1c0a06 }), p: [Z.lửa, .9, 0], a: 0xff5a10, e: 0xffc040, em: 1.5, mane: 'Bờm bay', hair: 'Vuốt bồng', md: [1, [1.0, .12, .01], [1.0, .62, .08]], eye: [0xff5a10, 2] },
-  { n: 'Ngựa nham thạch', t: 4, c: k(0x1c1614, 0x0e0a0a, 0x2c2220, 0x0e0a0a, .6, 0x1a0a06, 0xe8480c, 0x120c0a, { dap: 0 }), p: [Z.nứt, .50, 0], a: 0xff4a08, e: 0x161110, em: 1.5, rough: .8, bare: 1, eye: [0xffa020, 2] },
-  { n: 'Ngựa băng', t: 4, c: k(0xa8d8f0, 0x6cb0dc, 0xe4f6ff, 0x7cc4ec, .4, 0xc8ecff, 0xffffff, 0x5a9ccc, { dap: 0 }), p: [Z.nứt, 1.1, 1], a: 0xf4fcff, e: 0x9ad4f0, em: .06, rough: .10, rim: .55, bare: 1, mane: 'Đinh lớn', eye: [0x40e0ff, 2] },
-  { n: 'Ngựa ngân hà', t: 5, c: k(0x140c38, 0x0a0620, 0x2c1a5c, 0x0a0620, .4, 0x1a0c48, 0x7a4cff, 0x0c0824, { dap: 0 }), p: [Z.ngânhà, 1, 0], a: 0x120a35, e: 0x8fd0ff, em: .42, rim: .5, mane: 'Sóng lớn', md: [2, [.03, .02, .20], [.40, .06, .75], [.12, .55, 1.0]], eye: [0x80d0ff, 7] },
-  { n: 'Ngựa ma', t: 4, c: k(0x2c4048, 0x18262c, 0x56747c, 0x18262c, .3, 0x9ce8e0, 0xe0fffa, 0x24363c, { dap: 0 }), a: 0x70ffe0, rim: 1.5, em: 0, mane: 'Thác đổ', eye: [0x90fff0, 2] },
-  { n: 'Ngựa vàng ròng', t: 5, c: k(0xe8a828, 0xc07c14, 0xffd468, 0xc07c14, .3, 0xe8b440, 0xffe08c, 0xc88a20, { dap: 0 }), metal: 1, rough: .22, bare: 1, eye: [0xd01838, 2] },
-  { n: 'Ngựa ngọc bích', t: 4, c: k(0x3c9c70, 0x1c6848, 0x90d8b0, 0x2c8058, .3, 0x5cb890, 0xc0f0d8, 0x2c8058, { dap: 0 }), p: [Z.ngọc, .9, 0], a: 0x2a8a5c, e: 0xb8ecd0, em: .05, rough: .12, bare: 1, eye: [0xffd040, 2] },
-  { n: 'Ngựa gốm Bát Tràng', t: 4, c: k(0xf0efe8, 0xe4e4de, 0xf8f8f4, 0xf0efe8, 0, 0x1c3c8c, 0x4a72c4, 0x24489c, { dap: 0 }), p: [Z.gốm, .62, 0], a: 0x1c3f96, e: 0xf0efe8, rough: .07, bare: 1, eye: [0x1c3f96, 0] },
+const DARKH = [0x3a342e, 0x1a1714], PALEH = [0xb9a684, 0x6a5a44];
+const REAL = [
+  // ---------- Việt Nam
+  { n: 'Dê Cỏ', q: 'Việt Nam', t: 1, c: solid(0x8a5a32, 0x4c2e18, 0xb08254), p: [Z.dun, 1, .3], a: 0x1c120c, e: 0xb08254, g: { h: 'ngan', hs: 1.15, e: 'venh', es: .85, bd: .12, be: 1.15 } },
+  { n: 'Dê Bách Thảo', q: 'Việt Nam', t: 2, c: black({ mz: 0x1a1412 }), p: [Z.sọcmặt, 1, 1], a: 0xd8d0c2, g: { h: 'ngan', hs: 1.1, e: 'cup', es: .95, ec: 0x0d0c0c, ei: 0xd0c0b0, bd: 0, ro: .55, be: 1.1 } },
+  // ---------- Thuỵ Sĩ
+  { n: 'Dê Saanen', q: 'Thuỵ Sĩ', t: 1, c: white(), g: { h: 0, e: 'venh', bd: .14, wa: 1, be: 1.25 } },
+  { n: 'Dê Toggenburg', q: 'Thuỵ Sĩ', t: 1, c: solid(0x7c6248, 0x5c4632, 0x9c8266), p: [Z.sọcmặt, 1, 0], a: 0xd6cebf, g: { h: 0, e: 'venh', ec: 0xc8beac, bd: .15, wa: 1, fl: 1, len: .16 } },
+  { n: 'Dê cổ đen Valais', q: 'Thuỵ Sĩ', t: 4, c: white({ mz: 0x0a0909 }), p: [Z.haimàu, .06, .05], a: 0x0b0a0a, g: { h: 'cong', hs: 1.15, e: 'venh', ec: 0x0c0b0b, bd: .22, bc: 0x0c0b0b, fl: 1, len: .40, fc: [0xcfc9be, 0xeeebe4], split: .06 } },
+  { n: 'Dê Nera Verzasca', q: 'Thuỵ Sĩ', t: 2, c: black(), sheen: .8, g: { h: 'cong', hs: 1.1, hc: DARKH, e: 'venh', bd: .18 } },
+  { n: 'Dê Công (Pfauenziege)', q: 'Thuỵ Sĩ', t: 3, c: black(), p: [Z.haimàu, -.10, .10], a: 0xd6d0c6, g: { h: 'cong', e: 'venh', ec: 0x141211, bd: .16, bc: 0xc8c2b8, cheek: 1 } },
+  { n: 'Dê Appenzell', q: 'Thuỵ Sĩ', t: 1, c: white(), g: { h: 0, e: 'venh', bd: .16, fl: 1, len: .24 } },
+  { n: 'Dê sọc Grisons', q: 'Thuỵ Sĩ', t: 2, c: solid(0x2e2c30, 0x18171a, 0x4a474c), p: [Z.sọcmặt, 1, 1], a: 0xccc6bc, g: { h: 'cong', e: 'venh', bd: .16 } },
+  { n: 'Dê Oberhasli', q: 'Thuỵ Sĩ', t: 2, c: solid(0x7c3a18, 0x54240e, 0x9c5228), p: [Z.sọcmặt, 1, 1], a: 0x0e0b0a, g: { h: 0, e: 'venh', ec: 0x1a100c, bd: .13, wa: 1 } },
+  // ---------- Pháp, Ý, Malta
+  { n: 'Dê Alpine', q: 'Pháp', t: 1, c: solid(0x9a5a2c, 0x6c3a1a, 0xb87a48), p: [Z.sọcmặt, 1, 1], a: 0x120d0b, g: { h: 'cong', hs: .85, e: 'venh', bd: .15 } },
+  { n: 'Dê Rove', q: 'Pháp', t: 4, c: solid(0x6a3018, 0x44200e, 0x8a4a2a), g: { h: 'lyre', e: 'ngang', bd: .16 } },
+  { n: 'Dê Poitou', q: 'Pháp', t: 2, c: k(0x241a16, 0x140e0c, 0x3a2a22, 0xcfc6b8, .7, 0x1a1210, 0x3a2a22, 0xc8beb0), p: [Z.sọcmặt, 1, 1], a: 0xd2cabc, g: { h: 'ngan', hs: 1.3, e: 'venh', bd: .16, fl: 1, len: .22, fc: [0x140e0c, 0x46342a], nl: .88 } },
+  { n: 'Dê Corse', q: 'Pháp', t: 2, c: solid(0x5a4a40, 0x2c2420, 0x8a786a), p: [Z.tànnhang, .05, .5], a: 0x1c1614, e: 0xb0a698, g: { h: 'cong', hs: 1.05, e: 'venh', bd: .18, fl: 1, len: .30 } },
+  { n: 'Dê Girgentana', q: 'Ý', t: 4, c: white({ b: 0xddd4c4 }), p: [Z.tànnhang, .06, .4], a: 0x9a7450, e: 0xb89468, g: { h: 'xoan', hc: [0x8a7658, 0x3c3026], e: 'venh', bd: .22, fl: 1, len: .20 } },
+  { n: 'Dê Orobica', q: 'Ý', t: 3, c: solid(0x8c8478, 0x4a443e, 0xb8b0a2), p: [Z.haimàu, -.25, .1], a: 0x2c2826, g: { h: 'ngang', hs: 1.1, e: 'venh', bd: .16, fl: 1, len: .34, fc: [0x3a3632, 0xb8b0a2] } },
+  { n: 'Dê bạc Etna', q: 'Ý', t: 2, c: solid(0x9c9a98, 0x6c6a6a, 0xc4c2be, { roan: .6 }), g: { h: 'cong', e: 'venh', bd: .14, fl: 1, len: .22 } },
+  { n: 'Dê Malta', q: 'Malta', t: 1, c: white(), p: [Z.haimàu, .98, 0], a: 0x181412, g: { h: 0, e: 'cup', ec: 0x181412, bd: 0, fl: 1, len: .20, fc: [0xc4bcb0, 0xe2ddd4] } },
+  // ---------- Tây Ban Nha, Bồ Đào Nha
+  { n: 'Dê Murciana', q: 'Tây Ban Nha', t: 1, c: black({ b: 0x160f0c }), sheen: 1.1, g: { h: 0, e: 'venh', bd: 0 } },
+  { n: 'Dê Majorera', q: 'Tây Ban Nha (Canary)', t: 2, c: solid(0xa8683a, 0x6a3c1e, 0xd0a878), p: [Z.vỡ, .40, .50], a: 0xd8d0c2, g: { h: 'ngang', hs: .9, e: 'ngang', bd: .13 } },
+  { n: 'Dê Azpi Gorri', q: 'Tây Ban Nha (Basque)', t: 2, c: black(), p: [Z.sọcmặt, 1, 1], a: 0x8a4218, sheen: .6, g: { h: 'cong', e: 'ngang', bd: .15 } },
+  { n: 'Dê Charnequeira', q: 'Bồ Đào Nha', t: 2, c: solid(0x74381c, 0x4c2410, 0x94552e), g: { h: 'lyre', hs: .85, e: 'ngang', bd: .12 } },
+  // ---------- Anh, Ireland, Guernsey
+  { n: 'Dê Bagot', q: 'Anh', t: 3, c: white({ mz: 0x0c0a0a }), p: [Z.haimàu, .42, .20], a: 0x100e0d, g: { h: 'cong', hs: 1.2, e: 'venh', ec: 0x100e0d, bd: .20, bc: 0x100e0d, fl: 1, len: .30, fc: [0xc8c2b6, 0xe8e4dc], split: .42 } },
+  { n: 'Dê British Alpine', q: 'Anh', t: 2, c: black(), p: [Z.sọcmặt, 1, 0], a: 0xdad4ca, sheen: .8, g: { h: 0, e: 'venh', ec: 0xc8c0b4, bd: .12, nl: .88 } },
+  { n: 'Dê Anglo-Nubian', q: 'Anh', t: 3, c: solid(0x7c3818, 0x4c200c, 0xa45c34), p: [Z.khoang, .55, .52], a: 0xd8cebc, sheen: .8, g: { h: 0, e: 'dai', es: .82, ec: 0xc8bca8, bd: 0, ro: 1.15, nl: .90 } },
+  { n: 'Dê vàng Guernsey', q: 'Guernsey', t: 3, c: solid(0xc88a42, 0xa06a2c, 0xe2b474, { mz: 0xc08a78 }), sheen: .7, g: { h: 0, e: 'venh', bd: .15, fl: 1, len: .22 } },
+  { n: 'Dê Bilberry', q: 'Ireland', t: 3, c: solid(0x4c443e, 0x2a2522, 0xb8b0a4), p: [Z.khoang, .30, .50], a: 0xcac4b8, g: { h: 'ibex', hs: .85, e: 'venh', es: .85, bd: .26, fl: 1, len: .46 } },
+  // ---------- Bắc Âu, Hà Lan, Đức, Áo, Romania
+  { n: 'Dê Landrace Hà Lan', q: 'Hà Lan', t: 2, c: solid(0x9a948c, 0x6a645e, 0xd2ccc2), p: [Z.khoang, .33, .47], a: 0xdcd8d0, g: { h: 'ngang', hs: 1.25, e: 'venh', bd: .24, fl: 1, len: .44 } },
+  { n: 'Dê Landrace Đan Mạch', q: 'Đan Mạch', t: 1, c: solid(0x4a4a50, 0x2a2a2e, 0x7a7a80), g: { h: 'cong', e: 'venh', bd: .18, fl: 1, len: .30 } },
+  { n: 'Dê Göinge', q: 'Thuỵ Điển', t: 1, c: solid(0x8a8278, 0x5c564e, 0xb8b0a4), p: [Z.dun, 1, .5], a: 0x2a2420, e: 0xc8c0b4, g: { h: 'cong', e: 'venh', bd: .17, fl: 1, len: .22 } },
+  { n: 'Dê Na Uy', q: 'Na Uy', t: 1, c: solid(0x6c7078, 0x44484e, 0x9ca0a6), p: [Z.vỡ, .40, .54], a: 0xd6d4ce, g: { h: 'cong', hs: .95, e: 'venh', bd: .16, fl: 1, len: .24 } },
+  { n: 'Dê Iceland', q: 'Iceland', t: 2, c: white(), p: [Z.haimàu, .30, .15], a: 0x4a3424, g: { h: 'cong', e: 'venh', es: .85, bd: .16, fl: 1, len: .30, fc: [0xc8c0b2, 0xe8e2d6], split: .3, be: 1.2 } },
+  { n: 'Dê Landrace Phần Lan', q: 'Phần Lan', t: 1, c: solid(0xb0aca4, 0x84807a, 0xd6d2ca), p: [Z.khoang, .30, .52], a: 0x2a2624, g: { h: 'cong', hs: .8, e: 'venh', bd: .14 } },
+  { n: 'Dê rừng Thuringia', q: 'Đức', t: 2, c: solid(0x5c3a24, 0x3a2214, 0x7c563a), p: [Z.sọcmặt, 1, 0], a: 0xd8d2c6, g: { h: 'cong', hs: .9, e: 'venh', ec: 0xc8c0b2, bd: .15 } },
+  { n: 'Dê đốm Tauern', q: 'Áo', t: 3, c: black(), p: [Z.vỡ, .34, .44], a: 0xdad5cb, g: { h: 'cong', hs: 1.1, e: 'venh', bd: .14 } },
+  { n: 'Dê Carpathian', q: 'Romania', t: 1, c: solid(0x5a5048, 0x342e28, 0x80746a), p: [Z.tànnhang, .05, .5], a: 0x1c1816, e: 0xa89c8e, g: { h: 'ngang', hs: .9, e: 'ngang', bd: .18, fl: 1, len: .32 } },
+  // ---------- Thổ Nhĩ Kỳ, Trung Đông, Nga
+  { n: 'Dê Angora', q: 'Thổ Nhĩ Kỳ', t: 4, c: white({ b: 0xe0dace, l: 0xeeeae0 }), g: { h: 'ngang', hs: .85, hc: PALEH, e: 'cup', es: .72, bd: .14, fl: 2, len: .36, fc: [0xcfc6b4, 0xf4f0e6], be: 1.2 } },
+  { n: 'Dê Damascus', q: 'Syria', t: 4, c: solid(0x5e2c18, 0x3c1a0c, 0x7e4428), g: { h: 0, e: 'dai', es: 1.05, bd: 0, ro: 1.7, nl: .98, hl: .74, fl: 1, len: .18 } },
+  { n: 'Dê Markhoz', q: 'Iran', t: 3, c: solid(0x7a4a2a, 0x54301a, 0x9c6c48), g: { h: 'ngang', hs: .75, e: 'cup', es: .75, bd: .15, fl: 2, len: .32, fc: [0x5c3820, 0xa87850] } },
+  { n: 'Dê Don', q: 'Nga', t: 2, c: black(), g: { h: 'cong', hs: 1.1, hc: DARKH, e: 'cup', es: .65, bd: .20, fl: 1, len: .30, fc: [0x080707, 0x4a4644] } },
+  { n: 'Dê núi Altai', q: 'Nga', t: 2, c: solid(0x28242a, 0x161418, 0x4c464c), g: { h: 'cong', hs: 1.05, hc: DARKH, e: 'ngang', bd: .18, fl: 1, len: .36, fc: [0x1a171c, 0x6a6268] } },
+  // ---------- Nam Á
+  { n: 'Dê Changthangi (Pashmina)', q: 'Ấn Độ', t: 4, c: white({ b: 0xd8cebc, l: 0xece4d4 }), sheen: .6, g: { h: 'markhor', hs: .72, hc: PALEH, e: 'ngang', es: .75, bd: .18, fl: 1, len: .42, fc: [0xc4b69c, 0xf0eadc], nl: .74 } },
+  { n: 'Dê Jamnapari', q: 'Ấn Độ', t: 4, c: white(), p: [Z.khoang, .40, .60], a: 0x8a5028, g: { h: 'ngan', hs: 1.2, e: 'dai', es: 1.12, ec: 0xc09a70, bd: 0, ro: 1.6, nl: 1.0, hl: .78, fl: 1, len: .14 } },
+  { n: 'Dê Sirohi', q: 'Ấn Độ', t: 2, c: solid(0x9a5e30, 0x6e3e1c, 0xc08a58), p: [Z.beo, .13, .34], a: 0x4a240e, e: 0xe0d0b4, g: { h: 'ngan', e: 'cup', bd: .08, ro: .4, nl: .92 } },
+  { n: 'Dê Barbari', q: 'Ấn Độ', t: 2, c: white(), p: [Z.báo, 1.1, 0], a: 0x8a4a20, g: { h: 'xoan', hs: .45, e: 'venh', es: .72, bd: .08, nl: .78 } },
+  { n: 'Dê đen Bengal', q: 'Bangladesh', t: 1, c: black(), sheen: .9, g: { h: 'ngan', hs: .9, hc: DARKH, e: 'venh', es: .8, bd: .12, nl: .74, be: 1.35, w: .06 } },
+  { n: 'Dê Beetal', q: 'Pakistan', t: 3, c: solid(0x541e0c, 0x341006, 0x743418), p: [Z.khoang, .75, .64], a: 0xd8d0c2, sheen: .9, g: { h: 'ngan', hs: 1.2, e: 'dai', es: .95, bd: 0, ro: 1.3, nl: .96 } },
+  { n: 'Dê Kamori', q: 'Pakistan', t: 4, c: solid(0x5c2810, 0x3a1608, 0x82441f), p: [Z.tànnhang, .09, .3], a: 0xc89a68, e: 0xe0c49a, sheen: .9, g: { h: 'ngan', hs: 1.1, e: 'dai', es: 1.18, bd: 0, ro: 1.2, nl: 1.05 } },
+  { n: 'Dê Chyangra', q: 'Nepal', t: 3, c: solid(0x8a8684, 0x54504e, 0xc0bab4), g: { h: 'cong', hs: 1.25, e: 'ngang', es: .7, bd: .20, fl: 1, len: .46, nl: .74 } },
+  // ---------- Đông Á, Đông Nam Á
+  { n: 'Dê xám Tế Ninh', q: 'Trung Quốc', t: 2, c: solid(0x7c7e84, 0x54565c, 0xa8aab0, { roan: 1 }), g: { h: 'cong', hs: .7, e: 'venh', es: .8, bd: .14, nl: .74 } },
+  { n: 'Dê Trung Vệ', q: 'Trung Quốc', t: 3, c: white(), g: { h: 'xoan', hs: .9, hc: PALEH, e: 'cup', es: .7, bd: .20, fl: 2, len: .30 } },
+  { n: 'Dê đen Hàn Quốc', q: 'Hàn Quốc', t: 1, c: black(), g: { h: 'cong', hs: .85, hc: DARKH, e: 'venh', es: .8, bd: .20, nl: .74 } },
+  { n: 'Dê Philippines', q: 'Philippines', t: 0, c: solid(0x8c5a34, 0x5e381c, 0xb48256), p: [Z.vỡ, .44, .50], a: 0x1c1410, g: { h: 'ngan', e: 'venh', es: .8, bd: .10, nl: .74, be: 1.25 } },
+  // ---------- châu Phi
+  { n: 'Dê Boer', q: 'Nam Phi', t: 3, c: white({ mz: 0xc08a78 }), p: [Z.haimàu, .74, .12], a: 0x6a3016, g: { h: 'boer', e: 'cup', es: 1.05, ec: 0x6a3016, bd: .08, bc: 0x6a3016, ro: .9, be: 1.35, w: .12, nt: .84 } },
+  { n: 'Dê đỏ Kalahari', q: 'Nam Phi', t: 2, c: solid(0x743618, 0x4c200c, 0x945028), g: { h: 'boer', e: 'cup', es: 1.05, bd: .08, ro: .8, be: 1.25, w: .10, nt: .80 } },
+  { n: 'Dê lùn Nigeria', q: 'Nigeria', t: 2, c: solid(0xb08050, 0x7c5430, 0xd8b488), p: [Z.khoang, .38, .50], a: 0xdcd4c6, eye: [0x5ab0e8, 0], g: { h: 'cong', hs: .7, e: 'venh', es: .85, bd: .13, nl: .72, be: 1.35, w: .05 } },
+  { n: 'Dê lùn Cameroon', q: 'Cameroon', t: 2, c: solid(0x5e5e64, 0x34343a, 0x8c8c92, { roan: .9, pt: 0x0c0b0c, pa: 1 }), g: { h: 'cong', hs: .75, hc: DARKH, e: 'venh', es: .85, bd: .18, nl: .70, be: 1.55, w: .14, hl: .76 } },
+  { n: 'Dê đỏ Sokoto', q: 'Nigeria', t: 1, c: solid(0x743418, 0x4c200c, 0x96502c), sheen: 1, g: { h: 'ngan', hs: 1.1, hc: DARKH, e: 'ngang', bd: .10 } },
+  { n: 'Dê Sahel', q: 'Mali', t: 1, c: solid(0xc09a6c, 0x906c44, 0xe0c8a0), p: [Z.khoang, .30, .52], a: 0x3a2014, g: { h: 'ngang', hs: .8, e: 'cup', bd: .12, nl: .98, be: .7 } },
+  { n: 'Dê Somali', q: 'Somalia', t: 1, c: white(), sheen: .5, g: { h: 'ngan', hs: 1.2, e: 'ngang', es: .8, bd: .10, nl: .90, be: .8 } },
+  // ---------- châu Mỹ, châu Đại Dương
+  { n: 'Dê LaMancha', q: 'Mỹ', t: 3, c: solid(0x9c6a3c, 0x6c4422, 0xc49868), g: { h: 0, e: 'cut', bd: .12, wa: 1 } },
+  { n: 'Dê ngất xỉu (Myotonic)', q: 'Mỹ', t: 3, c: black(), p: [Z.khoang, .34, .49], a: 0xdedad2, eye: [0x6ab4e4, 0], g: { h: 'cong', e: 'ngang', bd: .14, be: 1.25, w: .12, nt: .82 } },
+  { n: 'Dê đảo San Clemente', q: 'Mỹ', t: 3, c: solid(0xa8602c, 0x743c18, 0xc88850), p: [Z.haimàu, .30, .18], a: 0x120e0c, g: { h: 'ngang', hs: 1.05, e: 'ngang', bd: .14 } },
+  { n: 'Dê Moxotó', q: 'Brazil', t: 2, c: solid(0xd0bc98, 0xa89270, 0xe6d8bc), p: [Z.sọcmặt, 1, 1], a: 0x14100e, g: { h: 'cong', hs: .8, e: 'venh', bd: .10 } },
+  { n: 'Dê Canindé', q: 'Brazil', t: 2, c: black(), p: [Z.sọcmặt, 1, 1], a: 0xc89860, sheen: .7, g: { h: 'cong', hs: .75, hc: DARKH, e: 'venh', bd: .10 } },
+  { n: 'Dê Kiko', q: 'New Zealand', t: 2, c: white({ b: 0xdcd4c4 }), g: { h: 'ngang', hs: 1.25, e: 'ngang', bd: .16, be: 1.2, w: .08 } },
+  { n: 'Dê Arapawa', q: 'New Zealand', t: 3, c: solid(0x9a7450, 0x3c2a1c, 0xc8a47c), p: [Z.vỡ, .38, .50], a: 0x16110e, g: { h: 'ngang', hs: 1.35, e: 'venh', bd: .18, fl: 1, len: .20 } },
+  { n: 'Dê Cashmere Úc', q: 'Úc', t: 2, c: white(), sheen: .5, g: { h: 'ngang', hs: 1.05, hc: PALEH, e: 'ngang', bd: .18, fl: 1, len: .30 } },
+  // ---------- dê hoang
+  { n: 'Dê Kri-kri', q: 'Hy Lạp', t: 4, c: solid(0x8c6440, 0x5a3c24, 0xb89468), p: [Z.dun, 1, .7], a: 0x18100c, e: 0xd0bc98, g: { h: 'ibex', hs: .92, e: 'venh', es: .8, bd: .22, bc: 0x18100c, be: .8 } },
+  { n: 'Dê hoang Bezoar', q: 'Iran', t: 4, c: solid(0xa88c68, 0x6c563c, 0xd0bc9c), p: [Z.dun, 1, .7], a: 0x120d0a, e: 0xdccdb0, g: { h: 'ibex', hs: 1.12, e: 'venh', es: .8, bd: .26, bc: 0x120d0a, be: .85 } },
+  { n: 'Dê núi Alps (Ibex)', q: 'Ý', t: 5, c: solid(0x7c6852, 0x4c3e30, 0x9c8a74, { pt: 0x241a14, pa: .8 }), g: { h: 'ibex', hs: 1.05, hc: [0x6a5a48, 0x2c241e], e: 'venh', es: .7, bd: .10, nl: .70, nt: .84, be: .95, w: .08 } },
+  { n: 'Dê sừng xoắn Markhor', q: 'Pakistan', t: 5, c: solid(0xa89274, 0x7a664c, 0xc8b698), g: { h: 'markhor', hs: 1.12, hc: [0x8a7454, 0x42362a], e: 'venh', es: .8, bd: .34, bc: 0x2a221c, fl: 1, len: .20, fc: [0x8a765a, 0xd8cab0], chest: 1, nt: .80 } },
+].map((b) => ({ mane: 'Cạo sạch', hair: 'Cạo sạch', ...b, n: `${b.n} · ${b.q}` }));
+// ---------- dê thần thoại và dê làm từ vật liệu lạ của riêng game
+const MYTH = [
+  { n: 'Dê vằn', t: 3, c: zeb(), p: [Z.vằn, .112, .02], a: 0x0e0b0a, e: 0x9a7450, mane: 'Cắt ngắn', hair: 'Húi cua', md: [4, [.012, .010, .009], [.78, .75, .68]], g: { h: 'cong', hc: DARKH, bd: .16, bc: 0x14100e } },
+  { n: 'Dê vằn vàng kim', t: 4, c: zeb({ b: 0xf2e6cc, d: 0xe6d4ae, l: 0xfaf4e6 }), p: [Z.vằn, .104, .06], a: 0xb8812e, e: 0xe8cc94, sheen: 1, mane: 'Cắt ngắn', hair: 'Húi cua', md: [4, [.48, .25, .05], [.90, .82, .62]], eye: [0x4a8ad0, 0], g: { h: 'markhor', hs: .9, hc: [0xd8a030, 0x8a5a10], bd: .16 } },
+  { n: 'Dê vằn hồng', t: 3, c: zeb({ b: 0xf6d8e2, d: 0xf0c4d4, l: 0xfcecf2, mz: 0x8a3458 }), p: [Z.vằn, .112, .04], a: 0xc82a72, e: 0xf6a8c4, mane: 'Cắt ngắn', hair: 'Húi cua', md: [4, [.58, .024, .17], [.92, .62, .74]], g: { h: 'cuon', hc: [0xf0a0c0, 0xb03068] } },
+  { n: 'Dê bò sữa', t: 2, c: white({ mz: 0xd89a94 }), p: [Z.khoang, .42, .53], a: 0x0c0b0b, mane: 'Cắt ngắn', md: [1, [.012, .011, .011], [.05, .05, .05]], hair: 'Cạo sạch', g: { h: 'ngan', e: 'ngang', bd: .10, be: 1.4 } },
+  { n: 'Dê da hổ', t: 3, c: k(0xd4761c, 0xb4560e, 0xf2c484, 0xd4761c, 0, 0x1c0e08, 0xe0862a, 0x5a2a18, { dap: 0 }), p: [Z.vện, .120, .55], a: 0x140a06, eye: [0xe8b020, 1], mane: 'Cạo sạch', hair: 'Cạo sạch', g: { h: 'cong', hc: DARKH, bd: .18 } },
+  { n: 'Dê da báo', t: 3, c: k(0xcc9648, 0xa8722c, 0xf0d8a8, 0xcc9648, 0, 0x5a3818, 0xcc9648, 0x2c1a10, { dap: 0 }), p: [Z.báo, .82, 0], a: 0x1c100a, eye: [0xa8c040, 1], mane: 'Cạo sạch', hair: 'Cạo sạch', g: { h: 'lyre', bd: .15 } },
+  { n: 'Dê hươu cao cổ', t: 3, c: k(0xecd6a8, 0xdcc08a, 0xf6e8c8, 0xecd6a8, 0, 0x5a3014, 0x8a5226, 0x5a4038, { dap: 0 }), p: [Z.hươu, .165, .16], a: 0x8a4a1c, e: 0x6a3410, mane: 'Cắt ngắn', hair: 'Húi cua', g: { h: 'ngan', nl: 1.25, bd: .08 } },
+  { n: 'Dê một sừng trắng', t: 5, c: white({ mz: 0xe8b4c0 }), sheen: 1, rim: .25, a: 0xcfe0ff, eye: [0x58a8f0, 0], mane: 'Sóng lớn', hair: 'Gợn sóng dài', md: [2, [.86, .62, .92], [.60, .78, 1.0], [.95, .86, .96]], horn: 'Sừng kỳ lân', feath: 0xf4f0f4, g: { bd: .18 } },
+  { n: 'Dê một sừng đen', t: 5, c: black(), sheen: 1.4, rim: .5, a: 0x7a3cff, eye: [0xa050ff, 2], mane: 'Sóng lớn', hair: 'Gợn sóng dài', md: [1, [.012, .006, .03], [.30, .08, .72]], horn: 'Sừng kỳ lân', hc: [0x2a2434, 0xa050ff, 0x9a5cff], feath: 0x181420, g: { bd: .18 } },
+  { n: 'Dê một sừng cầu vồng', t: 5, c: white({ mz: 0xf0b8cc }), p: [Z.cầuvồng, .55, 0], a: 0xffffff, em: .05, sheen: .8, eye: [0xff60b0, 5], mane: 'Sóng lớn', hair: 'Gợn sóng dài', md: [3, [1, 0, 0], [0, 0, 1]], horn: 'Sừng kỳ lân', hc: [0xffe27a, 0xff7ac0, 0xffffff], g: { bd: .18 } },
+  { n: 'Dê thiên thần', t: 5, c: white(), sheen: .8, mane: 'Cạo sạch', hair: 'Cạo sạch', wing: 'Cánh thiên thần', eye: [0x5a9ce0, 0], g: { h: 'cuon', hs: 1.3, fl: 1, len: .34, hc: [0xe8d8b0, 0xb89a60], bd: .22 } },
+  { n: 'Dê thiên thần một sừng', t: 5, c: white({ b: 0xf2e8d6, d: 0xdccba8, l: 0xfcf6ea, mz: 0xd8a890 }), sheen: 1.6, rim: .3, a: 0xffe2a0, mane: 'Sóng lớn', hair: 'Gợn sóng dài', md: [1, [.72, .44, .10], [.98, .86, .56]], horn: 'Sừng kỳ lân', hc: [0xffe7a8, 0xd8a62a, 0xffffff], wing: 'Cánh thiên thần', eye: [0xe8b040, 2], g: { bd: .18 } },
+  { n: 'Dê cánh quỷ', t: 5, c: black(), p: [Z.nứt, .70, .3], a: 0xff2a10, e: 0x0a0808, em: .55, mane: 'Đinh lớn', md: [1, [.03, .003, .003], [.75, .02, .01]], wing: 'Cánh quỷ', eye: [0xff2010, 2], hair: 'Cạo sạch', g: { h: 'ngang', hs: 1.3, hc: DARKH, bd: .26 } },
+  { n: 'Dê sắt Thánh Gióng', t: 5, c: k(0x8c9098, 0x5c6068, 0xaeb4bc, 0x3a3e46, .3, 0x2a1408, 0xff7a1c, 0x2a2c32, { dap: 0 }), p: [Z.tấm, .27, .175], a: 0xff5a10, em: 1.1, metal: 1, rough: .38, bare: 1, mane: 'Bờm bay', md: [1, [.85, .10, .01], [1, .55, .06]], eye: [0xff7a18, 2], hair: 'Cạo sạch', g: { h: 'ibex', hc: [0x8c9098, 0x3a3e46], bd: 0, ec: 0x6c7078 } },
+  { n: 'Dê chín hồng mao', t: 5, c: k(0xeee4d4, 0xdcc8ac, 0xfaf4ea, 0xc8321c, .9, 0xb01810, 0xff6a28, 0xa83020, { dap: 0, face: 0 }), rim: .25, a: 0xff8040, sheen: 1, mane: 'Sư tử', hair: 'Xù bông', feath: 0xc01c10, eye: [0xe04018, 0], g: { h: 'lyre', hc: [0xc03018, 0x601008], bd: .3, fl: 1, len: .3, fc: [0xb01810, 0xff6a28] } },
+  { n: 'Dê rồng', t: 5, c: k(0x1c6a58, 0x0e3c34, 0xd8c890, 0xb8862a, .5, 0xc0281a, 0xf0a030, 0xb8862a, { dap: 0 }), p: [Z.vảy, 1.25, 0], a: 0x1a7462, e: 0xe0b04a, sheen: .8, rough: .34, mane: 'Bờm bay', hair: 'Vuốt bồng', md: [1, [.50, .03, .02], [.95, .45, .06]], horn: 'Sừng rồng', eye: [0xffb020, 1], feath: 0xd89a30, g: { bd: .3, bc: 0xc0281a } },
+  { n: 'Dê lửa địa ngục', t: 5, c: black({ mz: 0x1c0a06 }), p: [Z.lửa, .9, 0], a: 0xff5a10, e: 0xffc040, em: 1.5, mane: 'Bờm bay', hair: 'Vuốt bồng', md: [1, [1.0, .12, .01], [1.0, .62, .08]], eye: [0xff5a10, 2], g: { h: 'ngang', hs: 1.35, hc: [0x1a0c08, 0xc03808], bd: .24, bc: 0xe04808 } },
+  { n: 'Dê nham thạch', t: 4, c: k(0x1c1614, 0x0e0a0a, 0x2c2220, 0x0e0a0a, .6, 0x1a0a06, 0xe8480c, 0x120c0a, { dap: 0 }), p: [Z.nứt, .50, 0], a: 0xff4a08, e: 0x161110, em: 1.5, rough: .8, bare: 1, eye: [0xffa020, 2], mane: 'Cạo sạch', hair: 'Cạo sạch', g: { h: 'boer', hs: 1.2, hc: [0x1c1614, 0xc03c08], bd: 0 } },
+  { n: 'Dê băng', t: 4, c: k(0xa8d8f0, 0x6cb0dc, 0xe4f6ff, 0x7cc4ec, .4, 0xc8ecff, 0xffffff, 0x5a9ccc, { dap: 0 }), p: [Z.nứt, 1.1, 1], a: 0xf4fcff, e: 0x9ad4f0, em: .06, rough: .10, rim: .55, bare: 1, mane: 'Đinh lớn', eye: [0x40e0ff, 2], hair: 'Cạo sạch', g: { h: 'markhor', hc: [0xc8ecff, 0x7cc4ec], bd: .2, bc: 0xe8f8ff } },
+  { n: 'Dê ngân hà', t: 5, c: k(0x140c38, 0x0a0620, 0x2c1a5c, 0x0a0620, .4, 0x1a0c48, 0x7a4cff, 0x0c0824, { dap: 0 }), p: [Z.ngânhà, 1, 0], a: 0x120a35, e: 0x8fd0ff, em: .42, rim: .5, mane: 'Sóng lớn', md: [2, [.03, .02, .20], [.40, .06, .75], [.12, .55, 1.0]], eye: [0x80d0ff, 7], hair: 'Cạo sạch', g: { h: 'ibex', hc: [0x3a2080, 0x8fd0ff], bd: .2, bc: 0x7a4cff } },
+  { n: 'Dê ma', t: 4, c: k(0x2c4048, 0x18262c, 0x56747c, 0x18262c, .3, 0x9ce8e0, 0xe0fffa, 0x24363c, { dap: 0 }), a: 0x70ffe0, rim: 1.5, em: 0, mane: 'Thác đổ', eye: [0x90fff0, 2], hair: 'Cạo sạch', g: { h: 'xoan', hc: [0x9ce8e0, 0x2c4048], bd: .22, fl: 1, len: .4, fc: [0x2c4048, 0x9ce8e0] } },
+  { n: 'Dê vàng ròng', t: 5, c: k(0xe8a828, 0xc07c14, 0xffd468, 0xc07c14, .3, 0xe8b440, 0xffe08c, 0xc88a20, { dap: 0 }), metal: 1, rough: .22, bare: 1, eye: [0xd01838, 2], mane: 'Cạo sạch', hair: 'Cạo sạch', g: { h: 'markhor', hc: [0xe8a828, 0xa06408], bd: .16 } },
+  { n: 'Dê ngọc bích', t: 4, c: k(0x3c9c70, 0x1c6848, 0x90d8b0, 0x2c8058, .3, 0x5cb890, 0xc0f0d8, 0x2c8058, { dap: 0 }), p: [Z.ngọc, .9, 0], a: 0x2a8a5c, e: 0xb8ecd0, em: .05, rough: .12, bare: 1, eye: [0xffd040, 2], mane: 'Cạo sạch', hair: 'Cạo sạch', g: { h: 'cuon', hc: [0x5cb890, 0x1c6848], bd: 0 } },
+  { n: 'Dê gốm Bát Tràng', t: 4, c: k(0xf0efe8, 0xe4e4de, 0xf8f8f4, 0xf0efe8, 0, 0x1c3c8c, 0x4a72c4, 0x24489c, { dap: 0 }), p: [Z.gốm, .62, 0], a: 0x1c3f96, e: 0xf0efe8, rough: .07, bare: 1, eye: [0x1c3f96, 0], mane: 'Cạo sạch', hair: 'Cạo sạch', g: { h: 'cong', hc: [0xf0efe8, 0x1c3f96], bd: 0 } },
 ];
+const B = [...REAL, ...MYTH];
+/** Số giống có thật, đứng đầu danh sách. */
+export const REAL_COUNT = REAL.length;
 const id = (L, n) => { const i = L.indexOf(n); if (n && i < 0) console.warn('thiếu kiểu', n); return Math.max(0, i); };
 /** Danh sách giống, thứ tự là số lưu trong bộ đồ (1 trở đi; 0 = giống gốc của con ngựa). Chỉ thêm vào cuối để đồ đã lưu không lệch. */
 export const BREEDS = B.map((b) => ({ ...b, mane: b.mane ? id(MANES, b.mane) : -1, hair: b.hair ? id(STYLES, b.hair) : -1 }));
@@ -121,6 +174,10 @@ export const BREED_MAIN = `
   else if ( K == 16. ) { vec4 v = pVor( ( bq + ( n1.rg - .5 ) * .03 ) / ( uBr.y * mix( .55, 1., smoothstep( .4, 1.1, p.y ) ) * mix( 1., .6, isHead ) ) ); float g = smoothstep( uBr.z * .35, uBr.z * .35 + .05, v.y - v.x ), f = smoothstep( .30, .75, p.y ) * smoothstep( .40, .28, h.y * isHead ) * smoothstep( -1., -.5, rn.y ); col = mix( col, mix( A, E, smoothstep( .3, .0, v.x ) * .8 ) * ( .8 + .4 * n2.r ), g * f ); }
   else if ( K == 17. ) { float fl = texture2D( uNoise, vec2( bq.x * 1.3, p.y * .9 - uTime * .34 ) ).r * .6 + texture2D( uNoise, vec2( bq.x * 3.1 + .3, p.y * 2. - uTime * .62 ) ).r * .4, y = p.y - ( isHead > .5 ? 9. : 0. ), f = smoothstep( .95, .08, p.y + ( fl - .5 ) * 1.1 ); pg = 0.; vec3 c = pat( 27., bq * 1.25, col, A ); f = clamp( f, 0., 1. ); float cr = pg * smoothstep( .55, .30, lo.r ) * .8; col = mix( col, vec3( .02, .006, .004 ), f ); gEmi += mix( A * vec3( .55, .35, .2 ), E, smoothstep( .42, .86, f * ( .35 + fl * 1.1 ) ) ) * uBrA.w * ( f * f * smoothstep( .15, .75, fl ) * 1.5 + cr * ( .7 + .4 * sin( uTime * 2. + n1.r * 12. ) ) ) * uEmber; }
   else if ( K == 19. ) { vec3 c = pat( 14., bq * uBr.y, A * ( .65 + .7 * n1.r ), E ); float bl_ = max( smoothstep( -.1, -.6, rn.y ) * ( 1. - isHead ), smoothstep( .75, .5, p.y ) * .8 ), f = 1. - isHead * smoothstep( .16, .34, h.y ); col = mix( uK[0], c, f ); col = mix( col, uK[2] * ( .75 + .35 * sin( p.y * 160. ) ), bl_ * .85 ); rough = uBrM.y; }
+ if ( K == 20. ) { float wb = ( n1.r - .5 ) * .10 + ( fur.g - .5 ) * .05, m = smoothstep( -.015, .015, p.z - uBr.y + ( p.y - 1.3 ) * uBr.z + wb + isHead * 2. ); if ( p.y < .95 ) m = mix( m, step( uBr.y, .3 ) * step( 0., p.z ), smoothstep( .95, .85, p.y ) ); col = mix( col, A * wa, m ); }
+  else if ( K == 21. ) { vec2 f = vec2( h.y, h.z ); float side_ = smoothstep( .012, .030, h.x ), st_ = smoothstep( .021, .013, seg( f, vec2( .02, .115 ), vec2( .30, .062 ) ) + ( n2.r - .5 ) * .010 ) + smoothstep( .021, .013, seg( f, vec2( .30, .062 ), vec2( .56, .020 ) ) + ( n2.r - .5 ) * .010 ); st_ = clamp( st_, 0., 1. ) * side_ * isHead * ( 1. - eyeM );
+   float lo_ = smoothstep( .62, .50, p.y + ( n2.r - .5 ) * .12 + ( fore ? 0. : -.06 ) ) * uBr.y, rp = smoothstep( .16, .10, length( vec2( p.x, ( p.y - 1.42 ) * .55 ) ) + ( n2.r - .5 ) * .03 ) * smoothstep( -.86, -.92, p.z ), be_ = smoothstep( -.45, -.80, rn.y + ( n2.r - .5 ) * .3 ) * step( .8, p.y ) * ( 1. - isHead ) * uBr.z, dk = step( dot( A, vec3( .33 ) ), dot( uK[0], vec3( .33 ) ) ), do_ = dk * smoothstep( .034, .020, abs( p.x ) + ( n2.r - .5 ) * .01 ) * smoothstep( .6, .85, rn.y ) * step( 1.4, p.y ) * ( 1. - isHead );
+   col = mix( col, A * wa, max( max( st_, lo_ ), max( max( rp * ( 1. - dk ), be_ ), do_ ) ) ); if ( isHead > .5 ) col = mix( col, A * wa, smoothstep( .47, .53, h.y + ( n2.r - .5 ) * .03 ) * .9 ); }
  }
  if ( uBrM.y > .001 && uBr.x != 12. ) rough = uBrM.y + ( n2.r - .5 ) * .06; gBare = uBrM.w; if ( uBr.x != 12. ) gMet = uBrM.x; shine *= 1. - gBare;`;
 /** Chạy cuối cùng, sau bùn, mắt. */

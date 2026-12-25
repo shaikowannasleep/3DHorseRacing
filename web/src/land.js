@@ -24,7 +24,7 @@ const BAKE = {
    float br=smoothstep(.25,.7,fb(u,ivec2(9,7),3,21u));float h=.36+f*.11*(.35+.65*br);h+=(fb(u,ivec2(14,10),5,31u)-.5)*.42;
    vec2 uu=u+(vec2(fb(u,ivec2(64),3,65u),fb(u,ivec2(64),3,66u))-.5)*.022;float c=max(bump(uu,ivec2(56),41u,.3)*.26,bump(uu,ivec2(110),43u,.5)*.17);h+=c*(.5+.5*f);h+=(fb(u,ivec2(120),3,45u)-.5)*.2;float st=bump(u+.013,ivec2(38),47u,.03);h=max(h,h+st*.42);
    return vec2(h,.5+.35*(fb(u,ivec2(24),3,51u)-.5)*2.+step(.02,st)*.5-(c>.1?.12:0.));}`,
-  // đất bị giẫm nát: dấu móng ngựa hình lưỡi liềm, cục đất hất ngược
+  // đất bị giẫm nát: dấu móng dê, cục đất hất ngược
   churn: `float hoof(vec2 q,float sz,out float rim){q/=sz;float r=length(q*vec2(1.,.86)),a=atan(q.x,q.y);float open=smoothstep(2.35,1.75,abs(a));
     float wall=exp(-pow((r-.84)/.20,2.))*open,inn=smoothstep(1.,.45,r);rim=exp(-pow((r-1.34)/.2,2.))*smoothstep(-.5,.9,cos(a-.5))*.6+exp(-dot(q-vec2(0.,-1.1),q-vec2(0.,-1.1))*2.2)*.9;
     float frog=exp(-pow(q.x/.24,2.))*smoothstep(.45,-.2,q.y)*inn;return -(wall*.85+inn*.5-frog*.3);}

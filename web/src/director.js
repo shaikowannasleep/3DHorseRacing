@@ -1,32 +1,33 @@
-// Đạo diễn phim intro "Sét gọi ngựa": sét đánh vào Rương Bão, mỗi tiếng sét gọi ra một con ngựa ở một bản đồ khác, cả đoạn phi là một vòng máy và một nhịp vó liền mạch; rồi tới đồ trang trí, cuộc đua và tên phim.
+// Đạo diễn phim intro "Sét gọi dê": sét đánh vào Rương Bão, mỗi tiếng sét gọi ra một con dê ở một bản đồ khác, cả đoạn phi là một vòng máy và một nhịp vó liền mạch; rồi tới đồ trang trí, cuộc đua và tên phim.
 // Mọi cảnh quay trong đúng thế giới của game. Trong game phim chạy trực tiếp trên bản đồ đang mở; tools/film.mjs quay từng cảnh ở bản đồ ghi trong `map` rồi ghép thành video.
 import { LOGO } from './ui.js';
 import { strideLen } from './horse.js';
 import { MAPS, toWorld } from './course.js';
-import { breedLook } from './breeds.js';
+import { BREEDS, breedLook } from './breeds.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k, ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, out = (x) => 1 - (1 - clamp(x)) ** 3;
 export const DURATION = 40.5;
 const DROP = 9, TITLE = 33;                                           // nhạc: ô nhịp .75 giây tính từ DROP tới TITLE, mọi điểm cắt rơi đúng phách
 /** Bảng cảnh: [tên, giây bắt đầu]. */
-export const CUTS = [['ring', 0], ['chest', 3.84], ['open', 7.28], ['zebra', DROP], ['black', 10.5], ['iron', 12], ['street', 13.5], ['unicorn', 15], ['fire', 16.5], ['hair', 18], ['shoe', 18.75], ['ink', 19.5], ['armor', 20.25], ['wing', 21], ['burst', 21.75], ['pack', 24.75], ['splash', 27], ['drone', 28.5], ['duel', 30.75], ['title', TITLE], ['end', DURATION]];
+export const CUTS = [['ring', 0], ['chest', 3.84], ['open', 7.28], ['valais', DROP], ['markhor', 10.5], ['bachthao', 12], ['street', 13.5], ['unicorn', 15], ['fire', 16.5], ['hair', 18], ['shoe', 18.75], ['ink', 19.5], ['armor', 20.25], ['wing', 21], ['burst', 21.75], ['pack', 24.75], ['splash', 27], ['drone', 28.5], ['duel', 30.75], ['title', TITLE], ['end', DURATION]];
 const at = Object.fromEntries(CUTS), HITS = [4.7, 5.56, 6.42];
 export const CUES = [
-  { t: .1, type: 'gallopStart', speed: 5, n: 1, g: .8 }, { t: 1.1, type: 'thunder', dist: 2600 }, { t: 3, type: 'snort' }, { t: 3.7, type: 'gallopStop' }, { t: 3.9, type: 'heartbeat', n: 1, g: .8 },
+  { t: .1, type: 'gallopStart', speed: 5, n: 1, g: .8 }, { t: 1.1, type: 'thunder', dist: 2600 }, { t: 2.7, type: 'bleat', v: 2, g: .8, wet: .6 }, { t: 3.7, type: 'gallopStop' }, { t: 3.9, type: 'heartbeat', n: 1, g: .8 },
   ...HITS.flatMap((t, i) => [{ t, type: 'thunder', dist: 60, g: .7 + .15 * i }, { t: t + .01, type: 'hit', g: .45 + .2 * i }]), { t: at.open, type: 'riser', dur: 1.32 }, { t: at.open + .15, type: 'fire', dur: 1.4 }, { t: 8.62, type: 'silence', dur: .36 },
   { t: DROP, type: 'drop' }, { t: DROP + .02, type: 'thunder', dist: 60 }, { t: DROP + .04, type: 'gallopStart', speed: 17, n: 1, g: .9 },
-  ...['black', 'iron', 'street', 'unicorn', 'fire'].flatMap((n, i) => [{ t: at[n], type: 'thunder', dist: 100, g: .6 }, { t: at[n], type: 'whoosh', pan: i & 1 ? .5 : -.5 }]), { t: at.hair - .05, type: 'gallopStop' },
-  ...['hair', 'shoe', 'ink', 'armor', 'wing'].map((n, i) => ({ t: at[n], type: 'hit', g: .4 + .06 * i })), { t: at.burst - .02, type: 'silence', dur: .7, music: true }, { t: at.burst + .02, type: 'heartbeat', n: 1 }, { t: at.burst + .36, type: 'snort' },
+  ...['markhor', 'bachthao', 'street', 'unicorn', 'fire'].flatMap((n, i) => [{ t: at[n], type: 'thunder', dist: 100, g: .6 }, { t: at[n], type: 'whoosh', pan: i & 1 ? .5 : -.5 }]), { t: at.hair - .05, type: 'gallopStop' },
+  ...['hair', 'shoe', 'ink', 'armor', 'wing'].map((n, i) => ({ t: at[n], type: 'hit', g: .4 + .06 * i })), { t: at.burst - .02, type: 'silence', dur: .7, music: true }, { t: at.burst + .02, type: 'heartbeat', n: 1 }, { t: at.burst + .2, type: 'bleat', v: 0, g: 1 },
   { t: at.burst + .7, type: 'bell' }, { t: at.burst + .75, type: 'hit', g: 1.1 }, { t: at.burst + .76, type: 'gallopStart', speed: 17, n: 7 }, { t: at.burst + .8, type: 'crowd', dur: 3 }, { t: at.pack, type: 'whoosh', pan: .5 }, { t: at.splash, type: 'whoosh', pan: -.4 }, { t: at.drone, type: 'thunder', dist: 1200 },
-  { t: at.duel, type: 'crowd', dur: 5, g: 1.2 }, { t: TITLE - .06, type: 'gallopStop' }, { t: TITLE, type: 'title' }, { t: TITLE + .02, type: 'thunder', dist: 60 }, { t: TITLE + 1.5, type: 'thunder', dist: 300, g: .8 }].sort((a, b) => a.t - b.t);
-const LINES = [[.8, 3.5, 'Mỗi mùa bão, sét chỉ đánh một chỗ.'], [at.open + .1, 8.55, 'Mỗi tiếng sét gọi ra một con ngựa.'], [at.pack + .25, 26.8, 'Mười hai con. Hai nghìn mét.'], [at.duel + .2, 32.8, 'Không ai cầm cương.']];
-/** Tên giống ngựa hiện ở góc trong đoạn phi, chữ lớn đập theo nhịp trong đoạn trang trí. */
-const CARD = { zebra: 'Ngựa vằn', black: 'Ngựa ô', iron: 'Ngựa sắt', street: 'Dân chơi phố', unicorn: 'Ngựa một sừng', fire: 'Ngựa lửa' }, SLAM = { hair: 'Tóc', shoe: 'Giày', ink: 'Hình xăm', armor: 'Giáp', wing: 'Cánh' };
+  { t: at.duel, type: 'crowd', dur: 5, g: 1.2 }, { t: TITLE - .06, type: 'gallopStop' }, { t: TITLE, type: 'title' }, { t: TITLE + .02, type: 'thunder', dist: 60 }, { t: TITLE + 1.5, type: 'thunder', dist: 300, g: .8 }, { t: TITLE + 3.6, type: 'bleat', v: 1, g: .9, wet: .5 }].sort((a, b) => a.t - b.t);
+const LINES = [[.8, 3.5, 'Mỗi mùa bão, sét chỉ đánh một chỗ.'], [at.open + .1, 8.55, 'Mỗi tiếng sét gọi ra một con dê.'], [at.pack + .25, 26.8, 'Mười hai con. Hai nghìn mét.'], [at.duel + .2, 32.8, 'Không ai cầm cương.']];
+/** Tên giống dê hiện ở góc trong đoạn phi, chữ lớn đập theo nhịp trong đoạn trang trí. */
+const CARD = { valais: ['Dê Valais', 'Thuỵ Sĩ'], markhor: ['Dê Markhor', 'Pakistan'], bachthao: ['Dê Bách Thảo', 'Việt Nam'], street: ['Dân chơi phố'], unicorn: ['Dê một sừng'], fire: ['Dê lửa'] }, SLAM = { hair: 'Tóc', shoe: 'Giày', ink: 'Hình xăm', armor: 'Giáp', wing: 'Cánh' };
 /** Mười hai diễn viên, mặc sẵn từ đầu nên cắt cảnh không phải thay đồ. */
-const CAST = [{ breed: 45 }, { breed: 1 }, { breed: 8, bridle: 19 }, { breed: 47 }, { breed: 12, hair: 18, dye: 3, mane: 17, mdye: 22, ht: 1.25, hm: 1.25, top: 6, pants: 3, shoes: 5, neck: 34 }, { breed: 50 }, { breed: 43 }, { breed: 38 }, { armor: 19, bridle: 11, back: 27 }, { breed: 29, head: 3, neck: 32, back: 10 }, { breed: 9, paint: 6, hair: 25, mane: 2 }, { breed: 57 }];
+const giong = (n) => { const i = BREEDS.findIndex((b) => b.n.split(' · ')[0] === n); if (i < 0) throw Error('thiếu giống ' + n); return i + 1; };
+const CAST = [['Dê thiên thần'], ['Dê cổ đen Valais'], ['Dê sừng xoắn Markhor'], ['Dê Bách Thảo'], ['Dê Alpine', { hair: 18, dye: 3, ht: 1.1, top: 6, pants: 3, shoes: 5, neck: 34 }], ['Dê lửa địa ngục'], ['Dê một sừng trắng'], ['Dê Girgentana'], ['Dê Nera Verzasca', { armor: 19, bridle: 11, back: 27 }], ['Dê Boer', { head: 3, neck: 32, back: 10 }], ['Dê Kiko', { paint: 6 }], ['Dê Angora']].map(([n, o]) => ({ breed: giong(n), ...o }));
 const HERO = 0, V0 = 17;
 
-/** G: rương gacha đã dựng sẵn (cảnh mắt bão dùng chung). undress(): trả ngựa về đúng bộ đồ của người chơi khi phim dừng. */
+/** G: rương gacha đã dựng sẵn (cảnh mắt bão dùng chung). undress(): trả dê về đúng bộ đồ của người chơi khi phim dừng. */
 export function createDirector(W, G, undress = () => { }) {
   const { THREE, camera, horses, atm, fx, post, sim } = W, H = sim.horses, V = () => new THREE.Vector3(), a = [], b = [], tA = V(), tB = V(), blank = Object.fromEntries(Object.keys(G.none).map((k) => [k, 0]));
   let cur = '', local = 0, T = 0; const pp = post.params, wear = CAST.map((c) => ({ ...blank, ink: 0, free: null, ...(c.breed ? breedLook(c.breed) : {}), ...c }));
@@ -56,13 +57,13 @@ export function createDirector(W, G, undress = () => { }) {
 
   const S = {
     // ---- mắt bão: rương, sét, lốc
-    ring: { g: 1, slow: .55, init() { G.dim = .4; G.reset(); G.ring(-.35); }, run(k) { const u = ease(k / 2.1); look(tA.set(mix(3.6, 3.9, u), mix(.15, .34, u), mix(.2, 1.7, u)), tB.set(mix(1.2, .5, u), mix(.62, .78, u), mix(-1.6, -1.1, u)), 46); pp.fade = 1 - ease(k / .7); } },
+    ring: { g: 1, slow: .55, init() { G.dim = .4; G.reset(); G.ring(-.35); }, run(k) { const u = ease(k / 2.1); look(tA.set(mix(3.6, 3.9, u), mix(.15, .34, u), mix(1.0, 2.0, u)), tB.set(mix(1.0, .5, u), mix(1.12, .84, u), mix(-1.6, -1.1, u)), mix(48, 43, u)); pp.fade = 1 - ease(k / .7); } },
     chest: { g: 1, init() { G.dim = .5; }, run(k) { const t = k + at.chest; for (let i = G.hits; i < 3; i++) if (t >= HITS[i]) G.hit([1, 3, 5][i]); const u = k / 3.44, j = .035 * Math.exp(-((t - (HITS[G.hits - 1] ?? 0)) * 7)); look(tA.set(mix(-1.5, -.6, u) + j * Math.sin(t * 61), mix(.62, .8, u) + j * Math.sin(t * 77), mix(5.2, 3.5, u)), tB.set(0, mix(1.05, .95, u), -.6), 42, -.02); } },
     open: { g: 1, init() { while (G.hits < 3) G.hit(5); G.open(); }, run(k) { const u = ease(k / 1.5); look(tA.set(mix(.9, .5, u), mix(.55, .38, u), mix(3.0, 2.7, u)), tB.set(0, mix(.7, 2.1, u), -.3), mix(46, 58, u), .03); pp.flash = ease((k - .95) / .4) * 1.4; } },
     // ---- một vòng phi qua các bản đồ
-    zebra: solo(1, 'valley', 1105, { storm: .12, wet: 0, exposure: 1, sunElevation: 14 }),
-    black: solo(2, 'beach', 632, { storm: .3, wet: 0, exposure: 1.02, sunElevation: 9 }),
-    iron: solo(3, 'paddy', 1290, { storm: .55, wet: .1, exposure: 1, sunElevation: 7 }),
+    valais: solo(1, 'valley', 1105, { storm: .12, wet: 0, exposure: 1, sunElevation: 14 }),
+    markhor: solo(2, 'beach', 632, { storm: .3, wet: 0, exposure: 1.02, sunElevation: 9 }),
+    bachthao: solo(3, 'paddy', 1290, { storm: .55, wet: .1, exposure: 1, sunElevation: 7 }),
     street: solo(4, 'suburb', 690, { storm: .08, wet: 0, exposure: 1, sunElevation: 16 }),
     unicorn: solo(6, 'beach', 1190, { storm: .1, wet: 0, exposure: 1, sunElevation: 3.6 }),
     fire: solo(5, 'valley', 1180, { storm: 1, wet: .5, exposure: 1.25, sunElevation: 6 }, { storm: 1110 }),
@@ -86,7 +87,7 @@ export function createDirector(W, G, undress = () => { }) {
     duel: { map: 'valley', mood: { storm: .6, wet: 0, exposure: .94, sunElevation: 8 }, storm: 1900, pre: 1.6, slow: .46, run(k, dt) {
       const s = 1984 + k * 18, L = mix(-.7, .75, ease(k / 1)); empty(); put(1, s, -1.15, 18, (s + 200) / strideLen(18)); put(6, s + L, 1.0, 18, (s + L + 200) / strideLen(18) + .45); put(5, s - 4.4, 3.4, 18, (s + 195) / strideLen(18)); put(2, s - 5.6, -3.6, 18, (s + 194) / strideLen(18) + .3); H[6].burst = H[1].burst = true; W.pose(dt); W.buildings.lightTower(out((s - 2000) / 6));
       cam(s + mix(7.6, 6.2, k), mix(-3.3, -2.5, k), 1.05, s + .3, .1, 1.6, 33, -.015); pp.speed = .35; pp.focus = 7; pp.aperture = .16; return s; } },
-    // ---- tên phim: con ngựa đầu tiên chồm lên giữa mắt bão
+    // ---- tên phim: con dê đầu tiên chồm lên giữa mắt bão
     title: { g: 1, init() { G.dim = .5; G.reset(); G.present({ k: 'breed', i: CAST[HERO].breed, t: 5 }); G.bolt(4, -2.6, -3.4); this.z = 0; }, run(k) {
       const wide = camera.aspect > 1.2, yaw = .85, x = wide ? -2.2 : 0, u = ease(k / 6.5); if (k > 1.5 && !this.z) { this.z = 1; G.bolt(5, wide ? 3 : 1.5, -6); }
       horses.setPose(HERO, { x, y: 0, z: -.4, yaw, pitch: 0, speed: 0, vd: 0, h: 0, strides: 0, state: 'race', stumble: 0, burst: 0, mud: 0, look: .1 * Math.sin(k * .8) }); horses.play(HERO, 'rear', clamp((k - .1) / 3.3) * 3.3, k < 3.3 ? 1 : 1 - ease((k - 3.3) / .35));
@@ -104,7 +105,7 @@ export function createDirector(W, G, undress = () => { }) {
     const w = overlay.width, h = overlay.height, r = w / h, tall = r < 1, u = tall ? w / 1080 * 1.5 : Math.min(w / 1920, h / 804), bar = r < 2.2 && r > 1 ? (h - w / 2.39) / 2 : 0, y1 = h - bar; g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f3ece0';
     for (const [a0, a1, s] of LINES) if (t > a0 && t < a1) { g.globalAlpha = ease((t - a0) / .35) * ease((a1 - t) / .25); font(600, 50 * u); shade(18 * u); track(.8 * u); if (tall && s.length > 24) { const m = s.split(' '), c = Math.ceil(m.length / 2); g.fillText(m.slice(0, c).join(' '), w / 2, h * .78); g.fillText(m.slice(c).join(' '), w / 2, h * .78 + 62 * u); } else g.fillText(s, w / 2, tall ? h * .78 : y1 - 84 * u); }
     const k = t - at[cur], card = CARD[cur], slam = SLAM[cur], mx = tall ? 70 * u : 96 * u; g.textAlign = 'left'; track(0);
-    if (card) { const q = out(k / .16); g.globalAlpha = clamp(k / .06); shade(26 * u); font(700, 116 * u * mix(1.16, 1, q), 'VB Display'); g.fillText(card.toUpperCase(), mx, y1 - (tall ? h * .16 : 142 * u)); font(500, 46 * u); g.globalAlpha = ease((k - .1) / .2); g.fillText(MAPS[W.map].name, mx + 4 * u, y1 - (tall ? h * .16 : 142 * u) + 84 * u); }
+    if (card) { const q = out(k / .16); g.globalAlpha = clamp(k / .06); shade(26 * u); font(700, 116 * u * mix(1.16, 1, q), 'VB Display'); g.fillText(card[0].toUpperCase(), mx, y1 - (tall ? h * .16 : 142 * u)); font(500, 46 * u); g.globalAlpha = ease((k - .1) / .2); g.fillText(card[1] || MAPS[W.map].name, mx + 4 * u, y1 - (tall ? h * .16 : 142 * u) + 84 * u); }
     if (slam) { const q = out(k / .13); g.globalAlpha = clamp(k / .04); shade(34 * u); font(700, (tall ? 210 : 270) * u * mix(1.22, 1, q), 'VB Display'); g.fillText(slam.toUpperCase(), mx, y1 - (tall ? h * .16 : 170 * u)); }
     if (cur === 'title' && k > 1.5) {
       const q = k - 1.5, z = mix(1.12, 1, out(q / 1.2)), lw = (tall ? w * .84 : 800 * u) * z, lh = lw * 296 / 660, cx = tall ? w / 2 : w * .69, cy = tall ? h * .24 : h * .43; g.textAlign = 'center'; g.globalAlpha = ease(q / .18); shade(44 * u, 'rgba(10,4,0,.7)'); g.drawImage(logo, cx - lw / 2, cy - lh / 2, lw, lh);

@@ -1,15 +1,15 @@
-// Máy quay cho người xem: đạo diễn tự động, năm góc cố định và máy tự do. Mọi góc bám theo P = con ngựa đang được theo dõi.
+// Máy quay cho người xem: đạo diễn tự động, năm góc cố định và máy tự do. Mọi góc bám theo P = con dê đang được theo dõi.
 import { frame, toWorld, onBridge, height, GATES, BRIDGE } from './course.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 /** Góc máy cho giao diện: [khoá, tên]. */
-export const VIEWS = [['auto', 'Tự động'], ['chase', 'Theo sau'], ['side', 'Bên hông'], ['drone', 'Trên cao'], ['hoof', 'Móng ngựa'], ['free', 'Tự do']];
+export const VIEWS = [['auto', 'Tự động'], ['chase', 'Theo sau'], ['side', 'Bên hông'], ['drone', 'Trên cao'], ['hoof', 'Móng dê'], ['free', 'Tự do']];
 
 export function createCameras(W) {
   const C = W.camera, pp = W.post.params, SH = pp.shutter, a = [], b = [], f = {}, S = { s: 0, d: 0, h: 0, ls: 0, ld: 0, lh: 0, fov: 50, side: 1, roll: 0 };
   const orbit = { yaw: 2.5, pitch: .16, r: 6.5 }; let view = 'auto', shot = '', age = 0, len = 6, fresh = true, last = [], anchor = 0, target = -1, shake = 0, moving = 0;
   const tall = () => C.aspect < 1;
-  // người xem lăn chuột / kéo ở góc nào thì lùi, tiến, xoay quanh ngựa ngay trong góc đó; mỗi góc nhớ mức riêng
+  // người xem lăn chuột / kéo ở góc nào thì lùi, tiến, xoay quanh dê ngay trong góc đó; mỗi góc nhớ mức riêng
   const ADJ = {}, now = { k: 1, yaw: 0, pitch: 0 }, FIXED = /post|hole|bridge|gate|finish|arrive|tower|grid/; let lastFov = 50, lastRoll = 0; const adj = () => (ADJ[view] ??= { k: 1, yaw: 0, pitch: 0 });
   const place = (fov, roll = 0) => { lastFov = fov; lastRoll = roll; C.position.fromArray(a); C.up.set(0, 1, 0); C.lookAt(b[0], b[1], b[2]); if (roll) C.rotateZ(roll); C.fov = fov; };
   const free = (P) => {                                               // phía trống hơn để đặt máy chạy ngang
@@ -35,10 +35,10 @@ export function createCameras(W) {
     head(dt, P) {                                                     // trước mặt đoàn, lùi dần
       if (fresh) { S.side = free(P); S.ld = P.d; S.s = P.s; } S.s = damp(S.s, P.s, fresh ? 1e3 : 8, dt); S.ld = damp(S.ld, P.d, fresh ? 1e3 : 4, dt); toWorld(S.s + 8.2 - age * .25, S.ld + S.side * 2.1, 1.25, a); toWorld(P.s - 1, S.ld, 1.5, b); place(tall() ? 56 : 36); pp.speed = .3; pp.focus = 8; pp.aperture = .14;
     },
-    post(dt, P) {                                                     // máy đặt sát đường, đoàn ngựa lao qua
+    post(dt, P) {                                                     // máy đặt sát đường, đoàn dê lao qua
       if (fresh) { anchor = P.s + Math.max(26, P.speed * 2.1); S.side = P.d > 0 ? -1 : 1; } toWorld(anchor, S.side * 9.9, .85, a); toWorld(P.s + .5, P.d * .8, 1.3, b); const D = Math.hypot(P.s - anchor, 9.9 - S.side * P.d); place(clamp(2 * Math.atan((tall() ? 5.4 : 3.1) / D) * 57.3, 13, tall() ? 72 : 56)); pp.speed = .1; pp.focus = D; pp.aperture = .10;
     },
-    hole(dt, P) {                                                     // sát hố sụt: ngựa lao xuống rồi bật lên trước máy
+    hole(dt, P) {                                                     // sát hố sụt: dê lao xuống rồi bật lên trước máy
       const o = S.o, e = o.s + o.len * .5; toWorld(e + 4.6, clamp(o.d - S.side * (o.w * .5 + 1.2), -9.9, 9.9), .8, a); toWorld(clamp(P.s, o.s - 14, e + 1.5), P.d, 1.1 + P.h * .7, b); place(tall() ? 64 : 42); pp.speed = .12;
     },
     bridge(dt, P) { toWorld((BRIDGE.s0 + BRIDGE.s1) / 2 + 8, 40, 6.6, a); toWorld(P.s, 0, .4, b); place(tall() ? 44 : 25); pp.speed = .1; },
@@ -56,10 +56,10 @@ export function createCameras(W) {
     if (FIXED.test(shot)) { C.fov = clamp(lastFov * now.k, 8, 90); return; }        // máy đặt cố định: chỉ đổi ống kính
     const p = toWorld(P.s, P.d, 1.2 + P.h * .6, []); let x = a[0] - p[0], y = a[1] - p[1], z = a[2] - p[2]; const r0 = Math.hypot(x, y, z), far = Math.min(r0 * now.k, 60) / r0, cs = Math.cos(now.yaw), sn = Math.sin(now.yaw), e0 = Math.asin(clamp(y / r0, -1, 1)), e1 = clamp(e0 + now.pitch, -.15, 1.35), r = r0 * far, h = Math.atan2(x, z) + now.yaw;
     a[0] = p[0] + Math.sin(h) * Math.cos(e1) * r; a[1] = p[1] + Math.sin(e1) * r; a[2] = p[2] + Math.cos(h) * Math.cos(e1) * r; const g0 = onBridge(P.s) ? p[1] - 1.05 : height(a[0], a[2]) + .3; if (a[1] < g0) a[1] = g0;
-    // điểm nhìn: xoay cùng máy, kéo dần về con ngựa khi đã xoay lệch nhiều
+    // điểm nhìn: xoay cùng máy, kéo dần về con dê khi đã xoay lệch nhiều
     const w = Math.min(1, (Math.abs(now.yaw) + Math.abs(now.pitch)) * 1.2); x = b[0] - p[0]; y = b[1] - p[1]; z = b[2] - p[2]; b[0] = p[0] + (x * cs + z * sn) * (1 - w); b[1] = p[1] + y * (1 - w); b[2] = p[2] + (z * cs - x * sn) * (1 - w); place(lastFov, lastRoll); if (pp.aperture) { pp.focus = r; if (now.k > 1.5) pp.aperture = 0; }
   }
-  /** Máy bám sát (móng ngựa, trước mặt) mà có con khác chạy vào ngay chỗ đặt máy thì nâng lên quá lưng nó, không chui vào trong đồ của nó. */
+  /** Máy bám sát (móng dê, trước mặt) mà có con khác chạy vào ngay chỗ đặt máy thì nâng lên quá lưng nó, không chui vào trong đồ của nó. */
   let lift = 0; const q3 = [];
   function dodge(P, dt) {
     let hit = false; for (const h of W.sim.horses) { if (h === P || Math.abs(h.s - P.s) > 12) continue; for (const o of [-1.1, 0, 1.1]) { toWorld(h.s + o, h.d, 1.1, q3); if (Math.hypot(q3[0] - a[0], q3[2] - a[2]) < 1.35) hit = true; } }

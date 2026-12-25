@@ -1,4 +1,4 @@
-// VÓ BÃO — ngựa tự đua, người chơi là khán giả: chọn con để theo, góc máy, thời tiết, tốc độ và đồ trang trí.
+// VÓ BÃO — dê tự đua, người chơi là khán giả: chọn con để theo, góc máy, thời tiết, tốc độ và đồ trang trí.
 import { createWorld, ROSTER, WEATHERS, WINDS, HOURS } from './world.js';
 import { createUI, store, RATES } from './ui.js';
 import { createCameras, VIEWS } from './cameras.js';
@@ -25,6 +25,8 @@ let fav = clamp(+store.get('fav', 0) || 0, 0, 11), wins = parse('wins', []), loo
 
 // đồ đã lưu từ bản trước: dây cương tách khỏi nhóm "Trên đầu" thành nhóm riêng
 if (store.get('lv', '1') === '1') { for (const o of Object.values(looks)) if (o.head) { if (o.head === 1) o.bridle = 1; o.head--; } store.set('looks', JSON.stringify(looks)); store.set('lv', '2'); }
+// bản ngựa đổi thành bản dê: số giống cũ trỏ sang giống khác, nên bỏ giống và kiểu lông đi kèm, giữ nguyên quần áo
+if (store.get('lv', '1') !== '3') { for (const o of Object.values(looks)) for (const k of ['breed', 'hair', 'mane', 'dye', 'mdye', 'skin']) delete o[k]; store.set('looks', JSON.stringify(looks)); store.set('bag', JSON.stringify(Object.fromEntries(Object.entries(parse('bag', {})).filter(([k]) => !k.startsWith('breed:'))))); store.set('lv', '3'); }
 // rương: mọi món đều mở khoá sẵn, rương chỉ để bấm cho vui và sưu tập
 const CHESTS = 999; let chests = clamp(+store.get('chests', CHESTS) || 0, 0, CHESTS), dry = +store.get('dry', 0) || 0, bag = parse('bag', {}), gacha = null, home = 'stable', card = 0, brush = null, nib = null;
 const ui = createUI({ sets: SETS, odds: ODDS, oddsNote: `Mở 10 chắc chắn có ít nhất một món Tím trở lên. ${PITY} rương liền không ra Đỏ hoặc Cam thì rương kế tiếp chắc chắn ra. Mọi món đã mở khoá sẵn trong phòng trang trí.`,  roster: ROSTER, maps: pairs(MAPS), weathers: pairs(WEATHERS), winds: pairs(WINDS), hours: pairs(HOURS), views: VIEWS, catalog: CATALOG, angles: [...Object.entries(ANGLES).map(([k, v]) => [k, v.n]), ['spin', 'Tự xoay']], poses: pairs(POSES), ratios: pairs(RATIOS), skins: SKINS, lens: LENS, swatches: SILKS.map((s) => [hex(s.a), hex(s.b)]) }, {
@@ -59,7 +61,7 @@ function follow(i) { fav = i; store.set('fav', i); W.sim.follow(i); ui.follow(i,
 // ---------- trang trí: mỗi con nhớ bộ đồ riêng
 const wearOf = (i) => { const o = looks[i] || {}, s = SILKS[o.sw ?? i]; return { ...wearDefault(i, SILKS[i]), ...o, a: s.a, b: s.b, c: s.c }; };
 const lin = (c) => '#' + c.map((x) => Math.round(255 * Math.min(1, x <= .0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - .055)).toString(16).padStart(2, '0')).join('');
-/** Màu đang có trên ngựa, để ô chọn màu mở ra đúng màu đó. */
+/** Màu đang có trên dê, để ô chọn màu mở ra đúng màu đó. */
 const tint = (v, i, w) => { const br = breedOf(w), c = br?.c || COATS[i]; return typeof v === 'string' ? v.split(',') : v && DYE_COLORS[v] ? DYE_COLORS[v].slice(1, 3).map(lin) : br?.md ? br.md.slice(1, 3).map(lin) : [hex(c.m), hex(c.mt)]; };
 /** Đổi giống: bờm, tóc theo giống, trả màu lông về nguyên bản, cởi những món che kín bộ lông. 0 = giống gốc của con đó. */
 const breedWear = (v) => { const b = BREEDS[v - 1]; return b ? { ...breedLook(v), armor: 0, paint: 0, ...(b.horn ? { head: 0, mask: 0 } : {}), ...(b.wing ? { back: 0 } : {}) } : { breed: 0, dye: 0, mdye: 0, skin: 0 }; };
@@ -100,7 +102,7 @@ function openChest(n) {
 }
 function tapChest() { if (mode !== 'gacha') return; if (gacha.state === 'idle') openChest(1); else gacha.tap(); }
 function showCard(i) { const p = gacha.list[i]; if (!p) return; card = i; gacha.show(p); ui.won(p, bag[idOf(p)], i); }
-/** Mặc món đang xem cho con ngựa rồi mở tiếp được ngay. */
+/** Mặc món đang xem cho con dê rồi mở tiếp được ngay. */
 function wearIt() { const p = gacha?.list[card]; if (mode !== 'gacha' || !p) return; const w = wearOf(fav); looks[fav] = { ...looks[fav], ...put(w, p) }; store.set('looks', JSON.stringify(looks)); gacha.setBase(wearOf(fav)); unchestTo(); }
 function unchestTo() { home = 'stable'; unchest(); }
 /** Đổi khung hình của canvas sang tỉ lệ xuất, chạy fn rồi trả lại như cũ. */
@@ -108,7 +110,7 @@ function framed(k = 1) { const [, w, h] = RATIOS[ratio], cv = $('gl'); cv.style.
 function unframe() { $('gl').style.objectFit = $('gl').style.background = ''; resize(); W.post.cut(); }
 const stamp = (ext) => `vo-bao-${name(fav).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-')}-${Date.now() % 1e6}.${ext}`;
 const aspect = () => { const [, w, h] = RATIOS[ratio]; return w / h; };
-// ---------- chụp ảnh tự do: trong phòng chụp ngựa vẫn cử động, ngoài đường đua thì cả cuộc đua đứng hình
+// ---------- chụp ảnh tự do: trong phòng chụp dê vẫn cử động, ngoài đường đua thì cả cuộc đua đứng hình
 const subject = () => from === 'stable' ? { x: 0, y: 0, z: studio.z, yaw: 0 } : W.sim.horses[fav];
 function snap() {
   if (mode !== 'race' && mode !== 'stable' || studio?.busy) return; from = mode; mode = 'photo'; const inS = from === 'stable'; if (!inS) audio.pause(true); photoCam ??= createPhoto(W);
@@ -195,7 +197,7 @@ function loop(now) { requestAnimationFrame(loop); const ms = now - last; last = 
 (async () => {
   try {
     if (!FILM) await Promise.race([ui.ready, new Promise((r) => setTimeout(r, 1500))]);
-    if (!FILM) ui.loading(.02, 'Đang thả ngựa ra đồng cỏ.');
+    if (!FILM) ui.loading(.02, 'Đang thả dê ra đồng cỏ.');
     const sq = ui.settings.quality; auto = sq === 'auto' || sq === undefined; const q = FILM ? +(Q.get('q') ?? 3) : Q.has('q') ? +Q.get('q') : auto ? autoQ() : +sq; if (Q.has('q')) auto = false;
     W = await createWorld($('gl'), q, (p) => FILM || ui.loading(p), FILM ? Q.get('map') ?? 'valley' : Q.get('map') ?? homeMap); cams = createCameras(W); pace.quality(q);
     if (FILM) { W.ctx.film = true; ui.hideAll(); $('ui').style.display = 'none'; director = createDirector(W, gacha = await createGacha(W, {})); window.film = director; window.W = W; window.G = gacha; window.score = async () => renderIntroScore(DURATION, CUES); window.READY = true; return; }

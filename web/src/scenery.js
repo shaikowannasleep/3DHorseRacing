@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { frame, toWorld, height, BRIDGE } from './course.js';
 
 const D90 = Math.PI / 2;
-/** Cạnh đường đặt được nhà cửa: tránh trại ngựa, cầu, khán đài. */
+/** Cạnh đường đặt được nhà cửa: tránh trại dê, cầu, khán đài. */
 const OPEN = (s, m = 0) => (s > 345 + m && s < BRIDGE.s0 - 22 - m) || (s > BRIDGE.s1 + 22 + m && s < 1615 - m);
 
 /** b = { P, at, inst, g1, single, chunks, flame, txt, R, quality, update }: bộ công cụ của buildings.js. */

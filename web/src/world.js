@@ -24,7 +24,7 @@ export const WEATHERS = {
 export const WINDS = { calm: ['Lặng', 0, 0], tail: ['Xuôi', 9, 0], head: ['Ngược', -10, 0], left: ['Từ trái', 1, 9], right: ['Từ phải', 1, -9] };
 /** Giờ trong ngày = độ cao mặt trời. */
 export const HOURS = { noon: ['Xế trưa', 26], dusk: ['Chiều', 11.5], sunset: ['Hoàng hôn', 4.5] };
-/** Danh sách ngựa cho UI, lấy đúng màu đội và số đang hiển thị trong cảnh. */
+/** Danh sách dê cho UI, lấy đúng màu đội và số đang hiển thị trong cảnh. */
 export const ROSTER = COATS.map((c, i) => ({ i, name: c.name, num: i + 1, color: css(SILKS[i].a), color2: css(SILKS[i].b) }));
 
 export async function createWorld(canvas, quality, progress = () => {}, map = 'valley') {
@@ -56,7 +56,7 @@ export async function createWorld(canvas, quality, progress = () => {}, map = 'v
     setEnv(o, now) { Object.assign(env, o); const q = WEATHERS[env.weather], [, a, c] = WINDS[env.wind]; sim.env({ wet: q.wet, wind: a, cross: c, storm: q.wall }); atm.setMood({ storm: q.storm, wet: q.wet, exposure: q.exposure, sun: q.sun, sunElevation: HOURS[env.hour][1], time: 3, now }); if (now) atm.fog.density = FOG0 * q.fog; },
     go() { sim.go(); stallsTo = 1; },
     get map() { return MAP; },
-    /** Đổi bản đồ: tính lại tim đường rồi dựng lại địa hình, cây, nước, công trình; ngựa, trời, hiệu ứng giữ nguyên. Sau đó gọi setup(). */
+    /** Đổi bản đồ: tính lại tim đường rồi dựng lại địa hình, cây, nước, công trình; dê, trời, hiệu ứng giữ nguyên. Sau đó gọi setup(). */
     async setMap(id, onStep = () => {}) {
       if (id === MAP || !MAPS[id]) return false; const old = [land, veg, water, buildings]; setMap(id); for (const m of old) scene.remove(m.group);
       const mk = async (p, fn) => { const m = await fn(ctx); scene.add(m.group); onStep(p); await pause(); return m; }; onStep(.08); await pause();
@@ -72,7 +72,7 @@ export async function createWorld(canvas, quality, progress = () => {}, map = 'v
       else if (!quiet && e.type === 'SPLASH') { const h = sim.horses[e.horse]; toWorld(h.s + .6, h.d, .05, w); fx.splash(w, Math.min(1.4, e.speed / 14)); }
       else if (!quiet && (e.type === 'SINK' || e.type === 'POT') && !paved(sim.horses[e.horse].s)) { const h = sim.horses[e.horse]; toWorld(h.s, h.d, .05 + h.h, w); fx.landing(w, h.speed * (e.type === 'POT' ? .5 : 1)); }
     },
-    /** Đặt ngựa theo lõi vật lý; W.dust = có bụi và dấu móng. */
+    /** Đặt dê theo lõi vật lý; W.dust = có bụi và dấu móng. */
     pose(dt, dust = true) { W.dust = dust; for (const h of sim.horses) { frame(h.s, f); toWorld(h.s, h.d, h.h, w); h.x = w[0]; h.y = w[1]; h.z = w[2]; h.yaw = f.yaw; h.pitch = f.pitch; if (h.h < 0) { const g = (dip(sim.obstacles, h.s + .9, h.d, false) - dip(sim.obstacles, h.s - .9, h.d, false)) / 1.8; h.pitch -= Math.atan(g) * .8; } horses.setPose(h.i, h); } },
     /** Mỗi móng chạm đất: tung bụi hoặc bùn đúng chỗ, in dấu lên đường. */
     touch() {

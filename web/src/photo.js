@@ -13,7 +13,7 @@ export function createPhoto(W) {
   const fence = () => { const d = Math.hypot(to.x - first.x, to.z - first.z), m = box.roam; if (d > m) { to.x = first.x + (to.x - first.x) * m / d; to.z = first.z + (to.z - first.z) * m / d; } to.y = clamp(to.y, first.y - 3, first.y + m); to.r = clamp(to.r, .35, box.far); };
   return {
     get on() { return on; }, get values() { return { mm: to.mm, roll: to.roll, ev: to.ev, blur: to.blur }; },
-    /** subject = {x,y,z,yaw} con ngựa; box = {roam, far, floor(x,z)}; base z = gốc trượt theo ngựa đang chạy trong phòng chụp. */
+    /** subject = {x,y,z,yaw} con dê; box = {roam, far, floor(x,z)}; base z = gốc trượt theo dê đang chạy trong phòng chụp. */
     open(subject, limits, base = 0) {
       const e = C.matrixWorld.elements, f = [-e[8], -e[9], -e[10]], p = C.position, d = [subject.x - p.x, subject.y + 1.3 - p.y, subject.z - p.z], r = clamp(d[0] * f[0] + d[1] * f[1] + d[2] * f[2], .8, limits.far); box = limits;
       first = { ...DEF, x: p.x + f[0] * r, y: p.y + f[1] * r, z: p.z + f[2] * r - base, yaw: Math.atan2(-f[0], -f[2]), pitch: Math.asin(clamp(-f[1], -1, 1)), r, mm: clamp(Math.round(12 / Math.tan(C.fov * PI / 360)), 14, 200) }; Object.assign(cur, first); Object.assign(to, first); held.clear(); on = true; keep = { aperture: pp.aperture, focus: pp.focus, letterbox: pp.letterbox, speed: pp.speed, exposure: pp.exposure, shutter: pp.shutter };

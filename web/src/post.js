@@ -1,4 +1,4 @@
-// Hậu kỳ HDR: MSAA + depth -> (SSAO nửa độ phân giải) -> (DOF, chỉ phim) -> bloom 5 tầng -> tia nắng 1/4 -> 1 pass tổng hợp (motion blur theo ngựa, màu phim).
+// Hậu kỳ HDR: MSAA + depth -> (SSAO nửa độ phân giải) -> (DOF, chỉ phim) -> bloom 5 tầng -> tia nắng 1/4 -> 1 pass tổng hợp (motion blur theo dê, màu phim).
 import * as THREE from 'three';
 import { noise2D } from './atmosphere.js';
 
@@ -110,7 +110,7 @@ export function createPost(renderer, scene, camera, ctx = {}) {
       for (let i = mips.length - 1; i > 0; i--) { u.tS.value = mips[i].texture; u.uE.value.set(1 / mips[i].width, 1 / mips[i].height); u.uK.value = .92; pass(M.up, mips[i - 1]); }
       const rays = rtR.length && sunOn > .01 ? p.rays * sunOn : 0; if (rays > 0) { const r = M.ray.uniforms; r.tS.value = src; r.uMask.value = 1; r.uLen.value = .22; pass(M.ray, rtR[0]); r.tS.value = rtR[0].texture; r.uMask.value = 0; r.uLen.value = .75; pass(M.ray, rtR[1]); }
       C.tS.value = src; C.tB.value = mips[0].texture; C.tR.value = rtR[1]?.texture || mips[0].texture; C.uBloom.value = p.bloom; C.uRays.value = rays; C.uFlare.value = rays > 0 ? p.flare * sunOn * sunVis() : 0; C.uAO.value = p.ao; { const g = post.scene || !sd ? 0 : Math.max(0, -s3.z), w = 1 - p.adapt * Math.pow(g, 3); expo = hist && !cutFlag ? expo + (w - expo) * Math.min(1, dt * 2.5) : w; } C.uExp.value = p.exposure * (ctx.exposure ?? 1) * expo; C.uCon.value = p.contrast; C.uSat.value = p.saturation; C.uWarm.value = p.warm; C.uVig.value = p.vignette; C.uGrain.value = q ? p.grain : p.grain * .5; C.uCA.value = p.ca; C.uTime.value = U.uTime?.value || 0; C.uFade.value = p.fade; C.uFlashP.value = p.flash; C.uBox.value = p.letterbox; C.uAspT.value = p.letterboxAspect; C.uRain.value = p.rainLens ?? Math.max(0, (U.uStorm?.value || 0) - .3) * 1.2;
-      // motion blur: tái chiếu camera, vùng ngựa trừ vận tốc riêng của từng con
+      // motion blur: tái chiếu camera, vùng dê trừ vận tốc riêng của từng con
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); C.uV2W.value.copy(camera.matrixWorld); C.uPrevVP.value.copy(hist && !cutFlag ? pv : vp); pv.copy(vp); hist = true; cutFlag = false; C.uRadial.value = q ? p.speed : 0; const f = Math.min(2, 1 / 60 / Math.max(dt, 1e-4)); C.uShut.value = q >= 1 ? p.shutter * (q >= 3 ? 1 : f) : 0; // tương đương 60 fps để không nhoè khi tụt khung
       const mv = ctx.movers; if (mv && C.uShut.value > 0) { C.uMN.value = mv.n; C.uMP.value.set(mv.pos); for (let i = 0; i < mv.n; i++) for (let k = 0; k < 3; k++) C.uMV.value[i * 3 + k] = mv.vel[i * 4 + k] * dt; } else C.uMN.value = 0;
       pass(M.comp, target); renderer.setRenderTarget(null); renderer.autoClear = ac;

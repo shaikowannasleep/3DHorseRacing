@@ -1,7 +1,8 @@
-// Thợ dựng kho đồ: đọc một dòng số liệu trong data.js rồi may vải lên da ngựa hoặc lắp mảnh sculta (models/gear.mjs) vào đúng chỗ.
+// Thợ dựng kho đồ: đọc một dòng số liệu trong data.js rồi may vải lên da dê hoặc lắp mảnh sculta (models/gear.mjs) vào đúng chỗ.
 // g.o = bề dày các lớp đang nằm bên dưới (m): lớp ngoài luôn nới thêm chừng đó nên không đâm vào nhau.
 import { BACK, HEAD, NECK, BRIDLE, TOP, PANTS, SHOES, BAG, ARMOR, MASK, EYE, LASH, PAT } from './data.js';
-export const MAT = { leather: 40, fabric: 41, cloth: 41, metal: 42, gem: 43, knit: 44, silk: 45, fur: 46, plast: 47, wood: 48, straw: 49, bone: 50, glow: 51, feath: 52, paper: 53, lamp: 53, pearl: 54, ice: 55, plate: 56, scale: 57, mail: 58, lamel: 59, petal: 60, shell: 61, wing: 62, denim: 63, hood: 64, rubber: 65, mech: 67 };
+import { goatParts, WOOL } from '../goat/parts.js';
+export const MAT = { leather: 40, fabric: 41, cloth: 41, metal: 42, gem: 43, knit: 44, silk: 45, fur: 46, plast: 47, wood: 48, straw: 49, bone: 50, glow: 51, feath: 52, paper: 53, lamp: 53, pearl: 54, ice: 55, plate: 56, scale: 57, mail: 58, lamel: 59, petal: 60, shell: 61, wing: 62, denim: 63, hood: 64, rubber: 65, wool: WOOL, mech: 67 };
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => add(a, b, -1), nor = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mix = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const CA = Math.cos(-.395), SA = Math.sin(-.395), headS = (p) => (p[2] - 1.30) * CA + (p[1] - 2.06) * SA;
 /** cổ áo: cùng mặt cắt với wardrobe.js */
@@ -76,6 +77,7 @@ export function gearItems(k) {
     if (!g.noChan) { tint(g, r.a, r.b, { plate: 30, scale: 31, mail: 32, lamel: 30, mech: 33, ice: 34, bone: 35, wood: 35, leather: 35 }[r.m]); mask(g, 'spider', MAT.hood, true); }
     if (r.sp) { const nm = r.sp === 'stud' ? 'pearl' : r.sp, s = { spike: 1.5, crystal: .95, bead: 1.1, stud: .8 }[r.sp], c = [r.oc ?? r.b, r.b, r.b], at = (h, k = 1, tilt = 0) => h && place(g, nm, add(h.p, h.n, th + .010), nor(add(h.n, [0, 0, -1], tilt)), h, c, { s: s * k }); for (let i = 0; i < 9; i++) at(top(mix(-.86, -.36, i / 8)), 1 + .5 * Math.sin(i / 8 * 3.14), .5); for (let i = 0; i < 9; i++) at(top(mix(.62, 1.13, i / 8)), 1 + .6 * Math.sin(i / 8 * 3.14), .6); for (const sg of [-1, 1]) for (const [z, y] of [[-.72, 1.50], [-.56, 1.40], [-.80, 1.32], [.52, 1.44], [.62, 1.34], [.44, 1.30]]) at(S.ray([sg * 1.2, y, z], [-sg, 0, 0]), .9); } };
 
+  out.goat1 = goatParts({ S, skull, one, place, tint, add, nor, cross });
   const reg = (key, rows, fn, from = 1) => rows.forEach((r, i) => { out[key + (i + from)] = fn(r[2], i + from); });
   reg('back', BACK, back); reg('head', HEAD, headItem); reg('neck', NECK, neck); reg('bridle', BRIDLE, bridle); reg('mask', MASK, hood, 3); reg('eye', EYE, eye); reg('armor', ARMOR, armor);
   reg('top', TOP, (r) => wear.top(r, tint, MAT, sf), 5); reg('pants', PANTS, (r) => wear.pants(r, tint, MAT, sf), 4); reg('shoes', SHOES, (r) => wear.shoes(r, tint, MAT, (p, n, e) => [clothUV(p, n, e)[0] * 1.7, (.40 - p[1]) * 2.1, e, 9]), 4); reg('bag', BAG, (r) => wear.bag(r, tint, MAT, sf), 4); reg('lash', LASH, (r) => wear.lash(r, tint, MAT));

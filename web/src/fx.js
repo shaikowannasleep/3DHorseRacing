@@ -169,7 +169,7 @@ export async function create(ctx) {
       now = t; st0 = st || st0; const s = U.uStorm.value, cam = U.uCam.value; camera.getWorldPosition(cam); ctx.renderer.getDrawingBufferSize(buf); uPx.value = 2 / (camera.projectionMatrix.elements[5] * Math.max(buf.y, 1)); uAmb.value.set(lerp(.44, .17, s), lerp(.44, .18, s), lerp(.45, .195, s));
       if (dt > 0 && hasLast) { uCamV.value.subVectors(cam, last).divideScalar(dt); if (uCamV.value.lengthSq() > 2500) uCamV.value.set(0, 0, 0); } last.copy(cam); hasLast = true;
       const fs = st?.focusS ?? U.uFocusS.value; uSunMul.value = params.sun ?? lerp(1, .5, band(fs, 400, 900, 60)); rain.visible = s > .2 && params.rain > 0; motes.visible = s < .95;
-      // vận tốc ngựa cho motion blur (post đọc ctx.movers)
+      // vận tốc dê cho motion blur (post đọc ctx.movers)
       const H = st?.horses; if (H) { const n = movers.n = Math.min(12, H.length); for (let i = 0; i < n; i++) { const h = H[i], o = i * 4; if (!h || h.s === undefined) { movers.pos[o + 3] = 0; continue; } toWorld(h.s, h.d || 0, (h.h || 0) + 1.25, tmp); frame(h.s, f0); movers.pos[o] = tmp[0]; movers.pos[o + 1] = tmp[1]; movers.pos[o + 2] = tmp[2]; movers.pos[o + 3] = 1.9; const v = h.speed || 0; movers.vel[o] = Math.sin(f0.yaw) * v; movers.vel[o + 2] = Math.cos(f0.yaw) * v; movers.vel[o + 1] = 0; } }
       if (dt > 0) {
         // gió giật: vệt gió + lá

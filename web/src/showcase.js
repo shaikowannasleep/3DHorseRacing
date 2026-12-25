@@ -4,10 +4,13 @@ import * as THREE from 'three';
 import { CATALOG, SETS } from './decor.js';
 import { SHADOW, BLUSH, LIP, EYE } from './gear/data.js';
 import { breedLook } from './breeds.js';
+import { warp } from './goat/shape.js';
 import { createInk } from './tattoo.js';
 
 const NONE = Object.fromEntries(CATALOG.map(([k]) => [k, 0])), PLAIN = { ink: 0, skin: 0, ht: 1, hm: 1, tt: 1, tm: 1, nt: 1, nm: 1, a: 0xe2571a, b: 0xfff0d0, c: 0xe2571a }, TACK = new Set(['armor', 'back', 'head', 'neck', 'bridle', 'top', 'pants', 'shoes', 'bag', 'mask', 'lash']);
 /** Góc quay món về phía người xem: [ngang, chúi xuống, biên độ lắc]. */
+/** Món ôm sát thân: bày theo dáng dê. Món khác giữ nguyên số đo gốc. */
+const BODY = new Set(['armor', 'top', 'pants', 'mask', 'set', 'bridle']);
 const TURN = { armor: [.85, .10, .5], back: [1.0, .22, .5], head: [.55, .10, .5], neck: [.45, .10, .45], bridle: [.8, .06, .5], top: [.80, .08, .5], pants: [2.1, .08, .45], shoes: [.75, .22, .5], bag: [1.35, .10, .4], mask: [.62, .04, .5], lash: [-1.35, -.02, .25], hair: [.85, .06, .5], dye: [.85, .06, .5], mane: [1.25, .10, .4], mdye: [1.25, .10, .4], hoof: [.55, .42, .4], wrap: [.55, .12, .45], eye: [0, 0, .28], patch: [-.55, .04, .4], clip: [-.42, .16, .4], shadow: [-.32, .42, .22], blush: [-.32, .42, .22], lip: [.35, .14, .35], paint: [0, 0, .22], sticker: [0, 0, .22], set: [.85, .08, .45], breed: [.80, .05, .35] };
 const NAT = '#1d110b,#5e3a22', CA = Math.cos(-.395), SA = Math.sin(-.395), EYE_C = [.062, 2.06 + .138 * SA + .010 * CA, 1.30 + .138 * CA - .010 * SA], css = (v) => new THREE.Color(v).getStyle();
 
@@ -66,11 +69,11 @@ export function createShowcase(horses, glb) {
   const cutOf = (key, fn) => { let g = shared.cut.get(key); if (!g) { g = slice(body0, fn); shared.cut.set(key, g); } return g; }, box = new THREE.Box3(), v = new THREE.Vector3(), temp = [];
   const PN = 4000, pts = new Float32Array(PN * 3); let np = 0;   // điểm mẫu trên mặt món đồ, để canh khung sát thật
   /** Khung bao của các lưới đang hiện, tính cả lọn tóc (chân + tâm lọn + vỏ). Đuôi không tính, để con ngựa trên thẻ to rõ. */
-  const bounds = () => { box.makeEmpty(); np = 0; for (const m of [H.body, H.tack, H.sty, H.sty2]) { if (!m.visible) continue; const a = m.geometry.attributes, I = m.geometry.index, P = a.position, step = Math.max(1, I.count / 6000 | 0), keep = Math.max(1, Math.ceil(I.count / step / 700)); let c = 0; for (let q = 0; q < I.count; q += step) { const i = I.getX(q); v.fromBufferAttribute(P, i); if (a.aO) { v.x += a.aO.getX(i) + (a.aS?.getX(i) || 0); v.y += a.aO.getY(i) + (a.aS?.getY(i) || 0); v.z += a.aO.getZ(i) + (a.aS?.getZ(i) || 0); } box.expandByPoint(v); if (c++ % keep === 0 && np < PN) v.toArray(pts, np++ * 3); } } return box; };
+  const bounds = () => { box.makeEmpty(); np = 0; for (const m of [H.body, H.tack, H.sty, H.sty2]) { if (!m.visible) continue; const a = m.geometry.attributes, I = m.geometry.index, P = a.position, step = Math.max(1, I.count / 6000 | 0), keep = Math.max(1, Math.ceil(I.count / step / 700)); let c = 0; for (let q = 0; q < I.count; q += step) { const i = I.getX(q); v.fromBufferAttribute(P, i); if (a.aO) { v.x += a.aO.getX(i) + (a.aS?.getX(i) || 0); v.y += a.aO.getY(i) + (a.aS?.getY(i) || 0); v.z += a.aO.getZ(i) + (a.aS?.getZ(i) || 0); } if (H.shp?.[7]) v.fromArray(warp(v.x, v.y, v.z, H.shp)); box.expandByPoint(v); if (c++ % keep === 0 && np < PN) v.toArray(pts, np++ * 3); } } return box; };
   const size = { w: 1, h: 1, d: 1 };
   /** Bày món p = {k, i}. w: màu đội {a, b, c} của con ngựa đang theo. */
   function set(p, team) {
-    for (const g of temp.splice(0)) { g.setIndex(null); g.dispose(); } const { k, i } = p, base = { ...NONE, ...PLAIN, solo: 1, ...(team ? { a: team.a, b: team.b, c: team.c } : {}) }, show = { body: null, tack: 0, hair: 0, sty: 0, sty2: 0 }; let turn = TURN[k] || TURN.set, b = null; np = 0; for (const q of [...eyes, ...twin]) q.visible = false; for (const q in kits) kits[q].visible = false; paper.visible = false; H.body.geometry = body0;
+    for (const g of temp.splice(0)) { g.setIndex(null); g.dispose(); } const { k, i } = p, base = { ...NONE, ...PLAIN, solo: BODY.has(k) ? 2 : 1, ...(team ? { a: team.a, b: team.b, c: team.c } : {}) }, show = { body: null, tack: 0, hair: 0, sty: 0, sty2: 0 }; let turn = TURN[k] || TURN.set, b = null; np = 0; for (const q of [...eyes, ...twin]) q.visible = false; for (const q in kits) kits[q].visible = false; paper.visible = false; H.body.geometry = body0;
     if (TACK.has(k)) { horses.outfit(H, { ...base, [k]: i }); show.tack = 1; if (k === 'shoes' || k === 'lash') temp.push(H.tack.geometry = subset(H.tack.geometry, k === 'shoes' ? (x, y, z) => z > 0 : (x) => x > 0)); }
     else if (k === 'hair' || k === 'dye') { horses.outfit(H, { ...base, hair: k === 'hair' ? i : 3, dye: k === 'dye' ? i : NAT }); show.sty2 = 1; }
     else if (k === 'mane' || k === 'mdye') { horses.outfit(H, { ...base, mane: k === 'mane' ? i : 2, mdye: k === 'mdye' ? i : NAT }); show.sty = 1; }

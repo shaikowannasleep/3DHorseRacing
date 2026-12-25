@@ -73,9 +73,19 @@ function* synth(sr) {
   { const n = N(3.6), x = new Float32Array(n); const A = [1, .62, .3, .22, .1, .08, .05, .03, .02]; for (let h = 1; h <= 9; h++) { const f = 293.66 * h * Math.sqrt(1 + .00006 * h * h), d = 1.25 / (1 + .32 * (h - 1)); for (let i = 0; i < n; i++) { const t = i / sr; x[i] += A[h - 1] * Math.sin(TAU * f * t) * Math.exp(-t / d) * Math.min(1, t / .0025); } } add(x, filt(env(white(N(.02), r), (t) => Math.exp(-t / .003), sr), 'bp', 2400, 1, sr), .5); B.dan = tail(norm(x), sr, .4); }
   { const n = N(5.5), x = new Float32Array(n); for (const [m, a, d] of [[.5, .7, 3.2], [1, 1, 2.1], [1.19, .55, 1.6], [1.5, .3, 1.2], [2, .5, 1.1], [2.52, .28, .7], [2.66, .2, .6], [3.01, .2, .45], [4.1, .14, .3], [5.4, .09, .18]]) for (let j = 0; j < 2; j++) { const f = 196 * m * (1 + j * .0022), ph = r(); for (let i = 0; i < n; i++) { const t = i / sr; x[i] += a * .5 * Math.sin(TAU * f * t + ph) * Math.exp(-t / d) * Math.min(1, t / .001); } } add(x, filt(env(white(N(.03), r), (t) => Math.exp(-t / .004), sr), 'lp', 3800, .7, sr), .7); B.bell = tail(norm(x), sr, .8); }
   yield B;
-  // trời, ngựa, lửa, người
+  // trời, dê, lửa, người
   B.thNear = thunder(7, .05); yield B; B.thMid = thunder(7.5, .45); B.thFar = thunder(8, .95); yield B;
   { const n = N(.95), x = pink(n, r); let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr, f = 31 - 13 * t; ph += f / sr; const fl = .32 + .68 * Math.pow(.5 + .5 * Math.sin(TAU * ph), 1.6); x[i] *= Math.min(1, t / .035) * Math.exp(-Math.pow(Math.max(0, t - .1) / .36, 1.5)) * fl; } const lo = filt(x.slice(), 'bp', 330, 1.6, sr); filt(x, 'bp', 1050, .55, sr); add(x, lo, 1.2); B.snort = tail(norm(x), sr, .1); }
+  // tiếng dê "be be": dây thanh rung cả độ cao lẫn độ to, đi qua ba khoang cộng hưởng của họng, miệng và mũi. Ba giọng: non, vừa, trầm
+  for (let v = 0; v < 3; v++) {
+    const len = [.85, 1.05, 1.25][v], f0 = [430, 300, 205][v], n = N(len), x = new Float32Array(n), br = white(n, r), tr = [10.5, 9, 7.5][v]; let p = 0, q = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, u = t / len, on = Math.min(1, Math.max(0, (t - .07) / .10)); q += tr * (1 + .12 * Math.sin(t * 13 + v)) / sr; const w = Math.sin(TAU * q);
+      p += f0 * (.90 + .22 * Math.sin(Math.PI * Math.min(1, u * 1.35)) - .14 * u + .045 * on * w) / sr; const s = p - Math.floor(p), g = s < .62 ? Math.sin(Math.PI * s / .62) ** 2 * (1 - .3 * s) : -.35 * Math.exp(-(s - .62) * 14);
+      x[i] = (g + .10 * br[i]) * (1 - on * .42 * (1 - w)) * Math.min(1, t / .035) * Math.min(1, (len - t) / .16) ** 1.5;
+    }
+    filt(x, 'hp', 180, .7, sr); const k = [1.18, 1, .86][v], y = new Float32Array(n); for (const [f, bw, a] of [[640, 6, 1], [1750, 8, .75], [2650, 9, .42], [3900, 8, .16]]) add(y, filt(x.slice(), 'bp', f * k, bw, sr), a); add(y, filt(x.slice(), 'lp', 900, .7, sr), .22); B['be' + v] = tail(norm(y), sr, .05);
+  }
   { const x = env(pink(N(.36), r), (t) => Math.sin(Math.PI * Math.min(1, t / .36)) ** 1.6, sr); filt(filt(x, 'bp', 780, .8, sr), 'lp', 2600, .7, sr); B.breath = norm(x); }
   { const x = white(N(1.5), r); sweep(x, (t) => 240 + 1900 * Math.exp(-Math.pow((t - .55) / .3, 2)), 1.3, sr, 1); env(x, (t) => Math.exp(-Math.pow((t - .6) / (t < .6 ? .24 : .34), 2)), sr); B.whoosh = tail(norm(x), sr, .2); }
   { const n = N(1.7), x = brown(n, r); sweep(x, (t) => 160 + 1500 * Math.exp(-Math.pow((t - .14) / .22, 2)), .8, sr, 0); env(x, (t) => Math.min(1, t / .05) * Math.exp(-t / .42) * (.7 + .3 * Math.sin(TAU * 11 * t + 3 * Math.sin(t * 17))), sr); norm(x); for (let k = 0; k < 26; k++) add(x, filt(env(white(N(.02), r), (t) => Math.exp(-t / .0025), sr), 'bp', 1400 + r() * 2600, 1.6, sr), .2 + r() * .35, N(.04 + r() * r() * 1.4)); B.flame = tail(norm(x), sr, .2); }
@@ -190,7 +200,7 @@ export function createAudio() {
     if (st && st.flash !== undefined) { if (st.flash > .55 && lastFlash <= .55) thunder(st.flashDist || 500 + rig.r() * 1500, .8); lastFlash = st.flash; }
     if (P && race && P.speed > 6) { const f = P.speed / strideLen(P.speed), u = P.strides / 2; per = clamp(2 / f, .6, 1.1); anchor = now + (1 - (u - Math.floor(u))) * per; }   // nhạc bám theo nhịp phi của con đang theo dõi
     const v = P ? P.speed || 0 : 0, gap = P && st && st.stormS !== undefined ? P.s - st.stormS : 300, near = clamp(1 - gap / 110, 0, 1), storm = Math.max(near, (st && st.storm) || 0);
-    // tiếng vó: bám đúng pha sải của từng ngựa, người chơi rõ nhất
+    // tiếng vó: bám đúng pha sải của từng dê, người chơi rõ nhất
     if (hs) for (let i = 0; i < hs.length && i < 12; i++) {
       const h = hs[i], a = str[i], b = h.strides, me = h === P; str[i] = b; if (b < a || b - a > .9 || !(h.speed > .6) || h.h > .05) continue;
       const ds = h.s - P.s, dd = h.d - P.d, dist = Math.hypot(ds, dd * 1.2); if (!me && dist > 13) continue;
@@ -206,11 +216,11 @@ export function createAudio() {
   const event = (ev) => {
     if (!rig || ctx.state !== 'running') return; const t = ctx.currentTime, y = ev.type, mine = ev.horse == null || ev.horse === focus, p = rig;
     if (y === 'POT' && mine) { p.hoof(t, .85, 0, .1); p.play('taiko2', t, { g: .16, rate: 1.3, lp: 500 }); } else if (y === 'SINK' && mine) { p.play('taiko2', t, { g: .3, rate: .7, lp: 420 }); p.play('snort', t + .08, { g: .16, rate: 1.1 }); for (let i = 0; i < 4; i++) p.hoof(t + [0, .04, .13, .18][i], .7 - i * .1, 0, .25); }
-    else if (y === 'STUMBLE' && mine) { p.play('wood0', t, { g: .7 }); p.play('snort', t + .05, { g: .34 }); p.play('taiko2', t, { g: .4, lp: 600 }); } else if (y === 'SPLASH' && mine) { p.play('splash', t, { g: .5, rate: .7 }); p.play('splash', t + .07, { g: .35, rate: .9, pan: .3 }); }
-    else if (y === 'BUMP' && (mine || ev.other === focus)) { p.play('taiko2', t, { g: clamp(.15 + ev.power * .12, .15, .5), rate: .8, lp: 700 }); p.play('snort', t + .04, { g: .2 }); } else if (y === 'SLIP' && mine) p.play('splash', t, { g: .3, rate: .6 }); else if (y === 'SPRINT' && mine) p.play('whoosh', t, { g: .2, rate: 1.1 }); else if (y === 'LEAD' && mine) p.play('whoosh', t, { g: .13, rate: 1.3, pan: .4 });
+    else if (y === 'STUMBLE' && mine) { p.play('wood0', t, { g: .7 }); p.play('snort', t + .05, { g: .2 }); p.play('be1', t + .1, { g: .32, rate: 1.12 }); p.play('taiko2', t, { g: .4, lp: 600 }); } else if (y === 'SPLASH' && mine) { p.play('splash', t, { g: .5, rate: .7 }); p.play('splash', t + .07, { g: .35, rate: .9, pan: .3 }); }
+    else if (y === 'BUMP' && (mine || ev.other === focus)) { p.play('taiko2', t, { g: clamp(.15 + ev.power * .12, .15, .5), rate: .8, lp: 700 }); p.play('be' + (Math.random() * 3 | 0), t + .04, { g: .22, rate: .95 + Math.random() * .15 }); } else if (y === 'SLIP' && mine) p.play('splash', t, { g: .3, rate: .6 }); else if (y === 'SPRINT' && mine) p.play('whoosh', t, { g: .2, rate: 1.1 }); else if (y === 'LEAD' && mine) p.play('whoosh', t, { g: .13, rate: 1.3, pan: .4 });
     else if (y === 'GATE_SHUT') { p.play('bell', t, { g: .42, wet: .5, rate: .84 }); p.play('boom', t, { g: .7 }); p.thunder(t + .05, 200, .9); }
     else if (y === 'FINISH') { if (ev.place === 1) { p.play('bell', t, { g: .4, wet: .5 }); p.play('flame', t, { g: .6 }); } crowd(mine ? 1 : .5, 5); } else if (y === 'START' || y === 'GO') { p.play('bell', t, { g: .4, rate: 1.33, wet: .3 }); p.hit(t, .5); crowd(.6, 4); }
-    else if (y === 'COUNT') { p.play('taiko', t, { g: .6, wet: .4 }); p.play('snort', t + .2, { g: .14 }); } else if (y === 'LIGHTNING') thunder(ev.dist, ev.gain ?? 1);
+    else if (y === 'COUNT') { p.play('taiko', t, { g: .6, wet: .4 }); p.play('snort', t + .2, { g: .14 }); p.play('be' + (ev.n ?? Math.random() * 3 | 0) % 3, t + .32, { g: .16, wet: .3, pan: Math.random() - .5 }); } else if (y === 'LIGHTNING') thunder(ev.dist, ev.gain ?? 1);
   };
   const tick = (kind) => { unlock(); if (rig && ctx.state === 'running') rig.play('rim', ctx.currentTime, kind === 'press' ? { g: .3, rate: .8 } : { g: .07, rate: 1.4 }); };
   const api = {
@@ -245,7 +255,7 @@ export async function renderIntroScore(durationSec, cues = [], sampleRate = 4800
   const pa = .86; for (let i = Math.floor(drop / pa), k = 0; i >= 1; i--, k++) { const t = drop - i * pa, u = 1 - i * pa / drop; R.calm(t, pa, k, .25 + .6 * u); if (u > .62) for (const s of [0, 2, 3, 4, 6, 7]) R.m('stac', t + s * pa / 8, { g: .3 * (u - .5) * (s % 3 ? .7 : 1), wet: .2, lp: 700 + 1500 * u }); }
   if (drop % pa > .05) R.m('padL', 0, { g: .3, dur: drop % pa + .8, atk: .2, rel: .6, wet: .3 });
   const nb = Math.max(1, Math.round((title - drop) / .75)), pd = (title - drop) / nb; for (let k = 0; k < nb; k++) { const u = k / nb; R.drive(drop + k * pd, pd, k, clamp(.55 + .5 * u, 0, 1), u > .55); }
-  // nền gió, mưa, tiếng đàn ngựa
+  // nền gió, mưa, tiếng đàn dê
   const wind = R.bed('wind', .1, 500); wind.a.setValueAtTime(.05, 0); wind.a.linearRampToValueAtTime(.09, drop); wind.a.linearRampToValueAtTime(.09, title); wind.a.linearRampToValueAtTime(.05, D); wind.f.setValueAtTime(420, 0); wind.f.linearRampToValueAtTime(1500, title); const rain = R.bed('rain', 0, 5200); rain.a.setValueAtTime(0, 0); const t1 = at('thunder'); if (t1 !== undefined) { rain.a.setValueAtTime(0, t1); rain.a.linearRampToValueAtTime(.05, Math.min(D, t1 + 4)); }
   const cut = (t, v, tc) => R.out.gain.setTargetAtTime(v, t, tc); const pack = R.bed('pack', 0, 1100);
   C.forEach((c, i) => {
@@ -261,6 +271,7 @@ export async function renderIntroScore(durationSec, cues = [], sampleRate = 4800
       case 'gallopStop': break;
       case 'heartbeat': { const n = c.n ?? 1, b = 60 / (c.bpm ?? 62); for (let j = 0; j < n; j++) R.play('heart', t + j * b, { g: .9 * g, wet: .08 }); break; }
       case 'snort': R.play('snort', t, { g: .45 * g, pan: c.pan ?? .15, wet: .15 }); break;
+      case 'bleat': R.play('be' + (c.v ?? 1), t, { g: .42 * g, pan: c.pan ?? .1, wet: c.wet ?? .22 }); break;
       case 'bell': R.play('bell', t, { g: .4 * g, wet: .5 }); break;
       case 'whoosh': R.play('whoosh', Math.max(0, t - .3), { g: .42 * g, pan: c.pan ?? 0, wet: .2 }); break;
       case 'drop': R.hit(t, 1.1 * g); R.play('flame', t, { g: .35 * g }); break;

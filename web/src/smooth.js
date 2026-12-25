@@ -1,6 +1,6 @@
 // Làm mịn lưới da: chia nhỏ cạnh dài theo mặt cong PN. Mọi đỉnh gốc của bản Unity giữ nguyên chỗ, chỉ thêm đỉnh ở giữa
 // và uốn theo pháp tuyến hai đầu, nên dáng ngựa y như cũ nhưng ánh sáng chạy êm, không còn mảng gãy hình tam giác.
-export function refine(m, edge, passes = 2) {
+export function refine(m, edge, passes = 2, hoof = edge) {
   const P = [...m.P], N = [...m.N], W = [...m.W], J = [...m.J], C = [...m.C], R = [...m.R], G = [...m.G]; let I = [...m.I];
   const key = (i) => Math.round(P[i * 3] * 1e4) + ',' + Math.round(P[i * 3 + 1] * 1e4) + ',' + Math.round(P[i * 3 + 2] * 1e4), id = new Map(), wd = [], hard = [], first = [];
   const add = (i) => { const k = key(i); let w = id.get(k); if (w === undefined) { w = first.length; id.set(k, w); first.push(i); hard.push(false); } else { const f = first[w]; if (N[i * 3] * N[f * 3] + N[i * 3 + 1] * N[f * 3 + 1] + N[i * 3 + 2] * N[f * 3 + 2] < .94) hard[w] = true; } wd[i] = w; };
@@ -9,7 +9,7 @@ export function refine(m, edge, passes = 2) {
     const cut = new Map(), bend = new Map();
     // cạnh được chia và độ cong tính theo đỉnh đã hàn, để hai bên đường nối luôn khớp nhau
     const need = (a, b) => { const u = wd[a], v = wd[b], k = u < v ? u * 1e6 + v : v * 1e6 + u; let h = bend.get(k); if (h !== undefined) return h; const x = first[u] * 3, y = first[v] * 3, d = [P[y] - P[x], P[y + 1] - P[x + 1], P[y + 2] - P[x + 2]], l = Math.hypot(...d); h = null;
-      if (l > edge) { h = [0, 0, 0]; if (!hard[u] && !hard[v]) { const s = d[0] * N[x] + d[1] * N[x + 1] + d[2] * N[x + 2], t = d[0] * N[y] + d[1] * N[y + 1] + d[2] * N[y + 2]; for (let e = 0; e < 3; e++) h[e] = (t * N[y + e] - s * N[x + e]) / 8; const z = Math.hypot(...h), mx = l * .16; if (z > mx) h = h.map((c) => c * mx / z); } } bend.set(k, h); return h; };
+      if (l > (P[x + 1] < .13 && P[y + 1] < .13 ? hoof : edge)) { h = [0, 0, 0]; if (!hard[u] && !hard[v]) { const s = d[0] * N[x] + d[1] * N[x + 1] + d[2] * N[x + 2], t = d[0] * N[y] + d[1] * N[y + 1] + d[2] * N[y + 2]; for (let e = 0; e < 3; e++) h[e] = (t * N[y + e] - s * N[x + e]) / 8; const z = Math.hypot(...h), mx = l * .16; if (z > mx) h = h.map((c) => c * mx / z); } } bend.set(k, h); return h; };
     const split = (a, b) => { const h = need(a, b); if (!h) return -1; const k = a < b ? a * 1e6 + b : b * 1e6 + a; let i = cut.get(k); if (i !== undefined) return i; i = P.length / 3; cut.set(k, i); let vn = 0, dd = 0; const n = [0, 0, 0];
       for (let e = 0; e < 3; e++) { const d = P[b * 3 + e] - P[a * 3 + e]; dd += d * d; vn += d * (N[a * 3 + e] + N[b * 3 + e]); } for (let e = 0; e < 3; e++) { const d = P[b * 3 + e] - P[a * 3 + e]; n[e] = N[a * 3 + e] + N[b * 3 + e] - 2 * vn / dd * d * .75; P.push((P[a * 3 + e] + P[b * 3 + e]) / 2 + h[e]); } const l = Math.hypot(...n) || 1; for (const c of n) N.push(c / l);
       const w = new Map(); for (const v of [a, b]) for (let e = 0; e < 4; e++) if (W[v * 4 + e]) w.set(J[v * 4 + e], (w.get(J[v * 4 + e]) || 0) + W[v * 4 + e]); const t = [...w].sort((x, y) => y[1] - x[1]).slice(0, 4), s = t.reduce((x, y) => x + y[1], 0) || 1; for (let e = 0; e < 4; e++) { J.push(t[e]?.[0] ?? 0); W.push((t[e]?.[1] ?? 0) / s); }

@@ -1,4 +1,4 @@
-// Thời trang và trang điểm cho ngựa. "Hàng hiệu" ở đây là nhà mốt riêng của game (VB - Vó Bão), không chép logo thương hiệu thật.
+// Thời trang và trang điểm cho dê. "Hàng hiệu" ở đây là nhà mốt riêng của game (VB - Vó Bão), không chép logo thương hiệu thật.
 // Quần áo, giày, túi may theo số đo lấy từ chính lưới ngựa gốc; son phấn vẽ trong shader lông (horse.js).
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], nor = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, mix = (a, b, t) => a + (b - a) * t;
 const st = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, bell = (x, c, w) => Math.exp(-(((x - c) / w) ** 2)), ridge = (x) => 1 - Math.abs(Math.sin(x));
