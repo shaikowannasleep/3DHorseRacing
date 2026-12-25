@@ -24,7 +24,7 @@ Y up, metres, running direction ≈ +Z, `d` > 0 is the runner's RIGHT = -X. `toW
 | sim (C++) | native/race.cpp, native/build.sh, native/test.mjs, src/sim.js, public/race.wasm |
 | land | src/land.js, src/veg.js, src/water.js, src/shaders/land*.glsl |
 | build | models/*.py, models/*.sculta, public/models/{stable,arena,props}.glb, src/buildings.js |
-| horse | src/horse.js, public/models/horse.glb (may re-export through tools/convert_horse.mjs), src/decor.js, src/surface.js, models/decor*, public/models/decor.glb |
+| horse | src/horse.js, public/models/horse.glb (may re-export through tools/convert_horse.mjs), src/decor.js, src/gear/*, src/tattoo.js, src/surface.js, models/gear.*, models/decor*, public/models/decor.glb |
 | sky | src/atmosphere.js, src/fx.js, src/post.js |
 | ui | src/ui.js, src/audio.js, src/ui.css |
 | lead | src/main.js, src/cameras.js, src/world.js, src/prints.js, src/course.js, src/director.js, tools/build.mjs, tools/shot.mjs, this file |

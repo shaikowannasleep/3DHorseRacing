@@ -4,7 +4,9 @@ import { createUI, store, RATES } from './ui.js';
 import { createCameras, VIEWS } from './cameras.js';
 import { createAudio, renderIntroScore } from './audio.js';
 import { createDirector, CUES, DURATION } from './director.js';
-import { CATALOG, wearDefault } from './decor.js';
+import { CATALOG, SETS, hidden, wearDefault } from './decor.js';
+import { createGacha, draw, idOf, put, ODDS, PITY, PRIZES } from './gacha.js';
+import { createBrush, unwrap } from './brush.js';
 import { COATS, SILKS } from './horse.js';
 import { createPhoto, LENS } from './photo.js';
 import { measure, DYE_COLORS } from './hair.js';
@@ -19,13 +21,19 @@ const hex = (h) => '#' + h.toString(16).padStart(6, '0'), pairs = (o) => Object.
 let studio, photoCam, from = '', slim = false, ratio = innerHeight > innerWidth ? 'tall' : 'wide', shotFile = null, W, cams, mode = 'load', seed = 3 + (Date.now() % 9973), count = 0, auto = true, scale = 1, stopScore = null, introT = 0, lastCount = -1, director, slow = 1, rate = 1, rateWas = 1, fin = '', finT = 0, titleCut = 0, titleShot = -1, titleTo = 8;
 let fav = clamp(+store.get('fav', 0) || 0, 0, 11), wins = parse('wins', []), looks = parse('looks', {}); let homeMap = MAPS[store.get('map', '')] ? store.get('map', '') : 'valley'; const env = { weather: 'storm', wind: 'tail', hour: 'dusk', ...parse('env', {}) };
 
-const ui = createUI({ roster: ROSTER, maps: pairs(MAPS), weathers: pairs(WEATHERS), winds: pairs(WINDS), hours: pairs(HOURS), views: VIEWS, catalog: CATALOG, angles: [...Object.entries(ANGLES).map(([k, v]) => [k, v.n]), ['spin', 'Tự xoay']], poses: pairs(POSES), ratios: pairs(RATIOS), skins: SKINS, lens: LENS, swatches: SILKS.map((s) => [hex(s.a), hex(s.b)]) }, {
+// đồ đã lưu từ bản trước: dây cương tách khỏi nhóm "Trên đầu" thành nhóm riêng
+if (store.get('lv', '1') === '1') { for (const o of Object.values(looks)) if (o.head) { if (o.head === 1) o.bridle = 1; o.head--; } store.set('looks', JSON.stringify(looks)); store.set('lv', '2'); }
+// rương: mọi món đều mở khoá sẵn, rương chỉ để bấm cho vui và sưu tập
+const CHESTS = 999; let chests = clamp(+store.get('chests', CHESTS) || 0, 0, CHESTS), dry = +store.get('dry', 0) || 0, bag = parse('bag', {}), gacha = null, home = 'stable', card = 0, brush = null, nib = null;
+const ui = createUI({ sets: SETS, odds: ODDS, oddsNote: `Mở 10 chắc chắn có ít nhất một món Tím trở lên. ${PITY} rương liền không ra Đỏ hoặc Cam thì rương kế tiếp chắc chắn ra. Mọi món đã mở khoá sẵn trong phòng trang trí.`,  roster: ROSTER, maps: pairs(MAPS), weathers: pairs(WEATHERS), winds: pairs(WINDS), hours: pairs(HOURS), views: VIEWS, catalog: CATALOG, angles: [...Object.entries(ANGLES).map(([k, v]) => [k, v.n]), ['spin', 'Tự xoay']], poses: pairs(POSES), ratios: pairs(RATIOS), skins: SKINS, lens: LENS, swatches: SILKS.map((s) => [hex(s.a), hex(s.b)]) }, {
   start: () => { audio.unlock(); race(); }, restart: () => race(), title: () => title(), stable: () => stable(), intro: () => playIntro(), skipIntro: () => endIntro(),
   pause: () => { if (mode === 'race') { mode = 'pause'; audio.pause(true); } }, resume: () => { if (mode === 'pause') { mode = 'race'; audio.pause(false); last = performance.now(); } },
   closeup: (k) => { if (studio?.on) { studio.angle(k); ui.mark('st-view', k); } }, photo: () => shoot(), snap: () => snap(), unsnap: () => unsnap(), unlens: () => { photoCam.reset(); ui.lens(photoCam.values); }, lens: (k, v) => photoCam.set(k, v), key: (c, down) => photoCam?.key(c, down), pan: (x, y) => { if (mode === 'photo') photoCam.pan(x, y); }, panel: (open) => { slim = !open; }, record: () => record(), save: () => shotFile && saveFile(shotFile.blob, shotFile.name).then(() => ui.shot(null, 'Đã lưu.'), () => ui.shot(null, 'Chưa lưu được. Hãy bấm lại và đồng ý tải về.')),
-  mute: (b) => audio.mute(b), quality: (q) => setQuality(q), tick: (k) => audio.tick(k), pick, follow, drag: (x, y) => { if (mode === 'photo') photoCam.orbit(x, y); else if (mode === 'stable') studio.drag(x, y); else cams.drag(x, y); },
-  zoom: (k) => { if (mode === 'photo') photoCam.zoom(k); else if (mode === 'stable') studio.zoom(k); else cams.zoom(k); },
-  random: () => dress({ ...Object.fromEntries(CATALOG.map(([k, , l]) => [k, Math.random() * l.length | 0])), mask: Math.random() < .8 ? 0 : 1 + (Math.random() * 2 | 0), skin: Math.random() < .6 ? 0 : SKINS[1 + Math.random() * (SKINS.length - 1) | 0], ht: .7 + Math.random() * .8, hm: .7 + Math.random() * .8, tt: .8 + Math.random() * .6, tm: .8 + Math.random() * .6, nt: 1, nm: 1, sw: Math.random() * SILKS.length | 0 }), plain: () => { delete looks[fav]; dress(); }, swatch: (i) => dress({ sw: i }),
+  mute: (b) => audio.mute(b), quality: (q) => setQuality(q), tick: (k) => audio.tick(k), pick, follow, drag: (x, y) => { if (mode === 'photo') photoCam.orbit(x, y); else if (mode === 'stable') studio.drag(x, y); else if (mode === 'gacha') gacha.drag(x); else cams.drag(x, y); },
+  zoom: (k) => { if (mode === 'photo') photoCam.zoom(k); else if (mode === 'stable') studio.zoom(k); else if (mode !== 'gacha') cams.zoom(k); },
+  gacha: () => chest(), ungacha: () => unchest(), open: (n) => openChest(n), tapChest: () => tapChest(), skipChest: () => gacha?.skip(), wearIt: () => wearIt(), card: (i) => showCard(i), refill: () => { chests = CHESTS; store.set('chests', chests); gacha.reset(); chestUI('idle'); },
+  ink: (k, x, y, o) => inkBy(k, x, y, o),
+  random: () => dress({ ...surprise(), skin: Math.random() < .6 ? 0 : SKINS[1 + Math.random() * (SKINS.length - 1) | 0], ht: .7 + Math.random() * .8, hm: .7 + Math.random() * .8, tt: .8 + Math.random() * .6, tm: .8 + Math.random() * .6, nt: 1, nm: 1, sw: Math.random() * SILKS.length | 0 }), plain: () => { delete looks[fav]; dress(); }, swatch: (i) => dress({ sw: i }),
 });
 
 // ---------- lựa chọn của người xem
@@ -35,6 +43,7 @@ function pick(k, v) {
   else if (k === 'view') { cams.set(v); ui.mark('view', v); }
   else if (k === 'rate') { const L = RATES.map((r) => +r[0]); setRate(v === 'toggle' ? (rate ? 0 : rateWas || 1) : v === 'up' || v === 'down' ? L[clamp(L.indexOf(rate) + (v === 'up' ? 1 : -1), 0, L.length - 1)] : +v); }
   else if (k === 'st-view') { studio.angle(v); ui.mark(k, v); } else if (k === 'st-pose') { studio.setPose(v); ui.mark(k, v); } else if (k === 'st-ratio') { ratio = v; ui.mark(k, v); ui.ratio(aspect()); }
+  else if (k === 'w-set') dress({ ...Object.fromEntries(CATALOG.map(([q]) => [q, 0])), ...SETS[+v][2], ink: 0 });
   else if (k.startsWith('w-')) dress({ [k.slice(2)]: String(v)[0] === '#' ? v : +v });
 }
 /** Đổi bản đồ: dựng lại cảnh sau màn hình chờ rồi trở về đúng chỗ đang xem. */
@@ -50,13 +59,45 @@ const wearOf = (i) => { const o = looks[i] || {}, s = SILKS[o.sw ?? i]; return {
 const lin = (c) => '#' + c.map((x) => Math.round(255 * Math.min(1, x <= .0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - .055)).toString(16).padStart(2, '0')).join('');
 /** Màu đang có trên ngựa, để ô chọn màu mở ra đúng màu đó. */
 const tint = (v, i) => typeof v === 'string' ? v.split(',') : DYE_COLORS[v] ? DYE_COLORS[v].slice(1, 3).map(lin) : [hex(COATS[i].m), hex(COATS[i].mt)];
-const looksOf = (i, w) => ({ dims: { hair: measure(true, w.hair), mane: measure(false, w.mane) }, colors: { dye: tint(w.dye, i), mdye: tint(w.mdye, i), skin: [w.skin || hex(COATS[i].b)] } });
-function dress(o) { if (o) { looks[fav] = { ...looks[fav], ...o }; } if (o !== null) store.set('looks', JSON.stringify(looks)); const w = wearOf(fav); if (o !== null) W.horses.wear(fav, w); ui.stable(fav, w, wins[fav] ? `Đã thắng ${wins[fav]} cuộc` : COATS[fav].desc || 'Chưa thắng cuộc nào', looks[fav]?.sw ?? fav, looksOf(fav, w)); }
+/** Bộ ngẫu nhiên: vài nhóm có đồ, vài nhóm để trống, không mặc hai lớp che nhau. */
+const PICK = { armor: .12, back: .6, head: .55, neck: .55, bridle: .5, top: .35, pants: .35, shoes: .35, bag: .2, hoof: .4, wrap: .3, mask: .15, eye: .3, paint: .45, sticker: .3, lash: .3, shadow: .35, blush: .3, lip: .3, hair: .75, dye: .7, mane: .75, mdye: .7 };
+function surprise() { const w = Object.fromEntries(CATALOG.map(([k, , l]) => [k, Math.random() < PICK[k] ? 1 + (Math.random() * (l.length - 1) | 0) : 0])); if (w.armor) w.top = w.pants = w.mask = w.bag = 0; if (w.shoes) w.hoof = w.wrap = 0; if (w.pants) w.wrap = 0; if (w.mask) w.sticker = w.shadow = w.blush = 0; return { ...w, ink: 0 }; }
+const setOf = (w) => SETS.findIndex(([, , o]) => CATALOG.every(([k]) => (w[k] || 0) === (o[k] || 0)));
+const looksOf = (i, w) => ({ chests, hidden: hidden(w), set: setOf(w), dims: { hair: measure(true, w.hair), mane: measure(false, w.mane) }, colors: { dye: tint(w.dye, i), mdye: tint(w.mdye, i), skin: [w.skin || hex(COATS[i].b)] } });
+const titleOf = (i) => (wins[i] ? `Đã thắng ${wins[i]} cuộc` : COATS[i].desc || 'Chưa thắng cuộc nào');
+function dress(o) { if (o) { looks[fav] = { ...looks[fav], ...o }; } if (o !== null) store.set('looks', JSON.stringify(looks)); const w = wearOf(fav); if (o !== null) W.horses.wear(fav, w); ui.stable(fav, w, titleOf(fav), looks[fav]?.sw ?? fav, looksOf(fav, w)); }
 function stable() {
   mode = 'stable'; stopScore?.(); stopScore = null; audio.pause(false); audio.music('title'); studio ??= createStudio(W); W.sim.follow(fav); dress(null); studio.enter(fav); ui.mark('st-view', 'three'); ui.mark('st-pose', studio.pose); ui.mark('st-ratio', ratio); last = performance.now();
 }
 function stableTick(dt) { studio.enter(fav); const tall = innerHeight > innerWidth, plain = studio.busy; const open = !plain && !slim; shift = damp(shift, open ? 1 : 0, 9, dt || 1); studio.tick(dt, plain || tall ? 0 : -.13 * shift, !plain && tall ? -.13 * shift : 0); }
 let shift = 1;
+
+// ---------- cọ vẽ tay lên da
+const inkNew = () => Date.now().toString(36) + (Math.random() * 1e4 | 0);
+function inkBy(k, x, y, o) {
+  if (k === 'undo' || k === 'clear') { const F = looks[fav]?.free; if (F?.length) dress({ free: k === 'undo' ? F.slice(0, -1) : [], rev: inkNew() }); return; }
+  if (k === 'up') { nib = null; store.set('looks', JSON.stringify(looks)); return; } if (mode !== 'stable') return false; if (k === 'move' && !nib) return; brush ??= createBrush(W); const P = brush.pick(fav, x / innerWidth, y / innerHeight); if (!P) { if (nib) nib.L = null; return false; }
+  const u = unwrap(P), at = u.p.map((v) => +v.toFixed(4)); if (k === 'down') nib = { o, L: null }; let L = nib.L; const e = L && L.p[L.p.length - 1], d = e ? Math.hypot(e[0] - at[0], e[1] - at[1]) : 0; if (L && d < .002) return true;
+  if (L && L.f === u.f && d < .16) { L.p.push(at); W.horses.draw(fav, L, L.p.length - 1); return true; }
+  L = nib.L = { p: [at], w: nib.o.w, c: nib.o.c, f: u.f }; const l = looks[fav] ??= {}; if (l.free?.length) { l.free.push(L); W.horses.draw(fav, L, 0); } else { l.free = [L]; l.rev = inkNew(); W.horses.wear(fav, wearOf(fav)); } return true;
+}
+
+// ---------- rương gacha
+const owned = () => `${Object.keys(bag).length}/${PRIZES.length}`, chestUI = (s) => ui.gacha(s, chests, owned());
+async function chest() {
+  if (mode !== 'stable' && mode !== 'title') return; home = mode; mode = 'wait'; audio.unlock(); stopScore?.(); stopScore = null; audio.pause(false); audio.music('title');
+  gacha ??= await createGacha(W, { audio, onStrike: (k, t, up, n) => ui.level(t, n - k), onOpen: () => ui.level(gacha.level, 0), onReveal: (L, best) => { chestUI('show'); if (L.length > 1) ui.ten(L); card = L.indexOf(best); ui.won(best, bag[idOf(best)], L.length > 1 ? card : -1); }, onThumb: (i, cv) => ui.face(i, cv) });
+  studio?.leave(); W.sim.follow(fav); gacha.enter(fav, wearOf(fav)); mode = 'gacha'; chestUI('idle'); last = performance.now();
+}
+function unchest() { if (mode !== 'gacha') return; gacha.leave(); if (home === 'title') title(); else stable(); }
+function openChest(n) {
+  if (mode !== 'gacha' || gacha.state === 'charge' || gacha.state === 'open') return; n = Math.min(n, chests); if (!n) return; const r = draw(n, dry); dry = r.dry; chests -= n; for (const p of r.list) bag[idOf(p)] = (bag[idOf(p)] || 0) + 1; store.set('chests', chests); store.set('dry', dry); store.set('bag', JSON.stringify(bag)); chestUI('roll'); gacha.start(r.list);
+}
+function tapChest() { if (mode !== 'gacha') return; if (gacha.state === 'idle') openChest(1); else gacha.tap(); }
+function showCard(i) { const p = gacha.list[i]; if (!p) return; card = i; gacha.show(p); ui.won(p, bag[idOf(p)], i); }
+/** Mặc món đang xem cho con ngựa rồi mở tiếp được ngay. */
+function wearIt() { const p = gacha?.list[card]; if (mode !== 'gacha' || !p) return; const w = wearOf(fav); looks[fav] = { ...looks[fav], ...put(w, p) }; store.set('looks', JSON.stringify(looks)); gacha.setBase(wearOf(fav)); unchestTo(); }
+function unchestTo() { home = 'stable'; unchest(); }
 /** Đổi khung hình của canvas sang tỉ lệ xuất, chạy fn rồi trả lại như cũ. */
 function framed(k = 1) { const [, w, h] = RATIOS[ratio], cv = $('gl'); cv.style.objectFit = 'contain'; cv.style.background = '#0a1d45'; W.resize(w, h, k); W.post.cut(); }
 function unframe() { $('gl').style.objectFit = $('gl').style.background = ''; resize(); W.post.cut(); }
@@ -134,7 +175,7 @@ function endIntro() { director?.stop(); if (homeMap !== W.map) { mode = 'wait'; 
 let last = 0, acc = 0, frames = 0;
 function step(dt) {
   if (mode === 'intro') { introT += dt; if (introT >= DURATION) { endIntro(); return; } director.frame(introT, dt); W.render(dt); return; }
-  if (mode === 'stable') return stableTick(dt); if (mode === 'photo') return photoTick(dt);
+  if (mode === 'stable') return stableTick(dt); if (mode === 'photo') return photoTick(dt); if (mode === 'gacha') { gacha.shift(gacha.state === 'show' && gacha.list.length > 1 ? 1 : 0); return gacha.tick(dt); }
   if (mode === 'pause' || mode === 'load' || mode === 'wait') return;
   let sdt = dt; if (mode === 'title') titleTick(dt); else if (mode === 'res') { W.sim.step(dt); W.sim.drain(); W.pose(dt); cams.update(dt, W.sim.player, cams.view === 'free' ? '' : 'tower'); } else sdt = raceTick(dt);
   if (!sdt) W.post.params.shutter = 0; W.update(sdt, W.sim.player.s); W.render(sdt || 1);                    // dừng hình: coi như phơi sáng dài để không nhoè chuyển động
@@ -155,7 +196,7 @@ function loop(now) { requestAnimationFrame(loop); const ms = now - last; last = 
     for (const i in looks) W.horses.wear(+i, wearOf(+i)); for (const k in env) ui.mark(k, env[k]); ui.mark('map', W.map); ui.mark('view', 'auto'); ui.mark('rate', 1); ui.follow(fav);
     audio.mute(!!ui.settings.mute); resize(); addEventListener('resize', resize);
     title(); ui.loading(.96); titleTick(.016); W.update(.016); W.render(.016); await audio.prepare(); ui.loading(1);
-    window.toWorld = toWorld; window.game = { W, ui, cams, get studio() { return studio; }, get photo() { return photoCam; }, snap, shoot, unsnap, step, race, title, stable, playIntro, pick, follow, get mode() { return mode; } }; title(); window.READY = true;
+    window.toWorld = toWorld; window.game = { W, ui, cams, chest, openChest, tapChest, showCard, wearIt, unchest, inkBy, get gacha() { return gacha; }, get studio() { return studio; }, get photo() { return photoCam; }, snap, shoot, unsnap, step, race, title, stable, playIntro, pick, follow, get mode() { return mode; } }; title(); window.READY = true;
     if (!MANUAL) requestAnimationFrame((n) => { last = n; loop(n); });
   } catch (e) { console.error(e.stack || e); ui.loading(1, 'Trình duyệt này không chạy được WebGL 2. Hãy thử Chrome hoặc Safari bản mới.'); }
 })();

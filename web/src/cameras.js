@@ -59,6 +59,12 @@ export function createCameras(W) {
     // điểm nhìn: xoay cùng máy, kéo dần về con ngựa khi đã xoay lệch nhiều
     const w = Math.min(1, (Math.abs(now.yaw) + Math.abs(now.pitch)) * 1.2); x = b[0] - p[0]; y = b[1] - p[1]; z = b[2] - p[2]; b[0] = p[0] + (x * cs + z * sn) * (1 - w); b[1] = p[1] + y * (1 - w); b[2] = p[2] + (z * cs - x * sn) * (1 - w); place(lastFov, lastRoll); if (pp.aperture) { pp.focus = r; if (now.k > 1.5) pp.aperture = 0; }
   }
+  /** Máy bám sát (móng ngựa, trước mặt) mà có con khác chạy vào ngay chỗ đặt máy thì nâng lên quá lưng nó, không chui vào trong đồ của nó. */
+  let lift = 0; const q3 = [];
+  function dodge(P, dt) {
+    let hit = false; for (const h of W.sim.horses) { if (h === P || Math.abs(h.s - P.s) > 12) continue; for (const o of [-1.1, 0, 1.1]) { toWorld(h.s + o, h.d, 1.1, q3); if (Math.hypot(q3[0] - a[0], q3[2] - a[2]) < 1.35) hit = true; } }
+    lift = damp(lift, hit ? 1 : 0, fresh ? 1e3 : hit ? 9 : 2, dt); if (lift < .01) return; const y = toWorld(P.s, P.d, 2.95, q3)[1]; if (a[1] < y) { a[1] += (y - a[1]) * lift; place(lastFov, lastRoll); }
+  }
   const cut = (n, l = 6) => { shot = n; age = 0; len = l; fresh = true; W.post.cut(); };
   /** Đạo diễn: chọn cảnh theo việc sắp xảy ra trước, hết việc thì xoay vòng. */
   function direct(P) {
@@ -85,7 +91,7 @@ export function createCameras(W) {
       moving = Math.max(0, moving - dt); pp.aperture = 0; pp.shutter = shot === 'hoof' ? SH * .3 : SH; if (P.i !== target) { if (target >= 0 && view !== 'free') { fresh = true; W.post.cut(); if (view === 'auto' && !/hole|gate|bridge/.test(shot)) age = Math.min(age, len * .5); } target = P.i; }
       if (Math.abs(S.s - P.s) > 40 && /side|drone|head/.test(shot)) fresh = true;                 // vừa tua cuộc đua
       if (end && view !== 'free') { if (shot !== end) cut(end, 99); } else if (view === 'auto') direct(P); else if (shot !== view) cut(view, 99);
-      (SHOTS[shot] || SHOTS.chase)(dt, P); if (shot !== 'free') apply(P, dt); fresh = false; age += dt; if (shake > .02) { shake *= Math.exp(-6 * dt); const j = shake * .05, t = age * 60; C.position.y += j * Math.sin(t * 1.2); C.rotateZ(j * .25 * Math.sin(t)); }
+      (SHOTS[shot] || SHOTS.chase)(dt, P); if (shot !== 'free') apply(P, dt); if (/hoof|head/.test(shot)) dodge(P, dt); fresh = false; age += dt; if (shake > .02) { shake *= Math.exp(-6 * dt); const j = shake * .05, t = age * 60; C.position.y += j * Math.sin(t * 1.2); C.rotateZ(j * .25 * Math.sin(t)); }
       pp.letterbox = damp(pp.letterbox, (end || shot === 'grid') && !tall() ? .7 : 0, 4, dt);
     },
   };

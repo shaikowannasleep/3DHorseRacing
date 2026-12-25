@@ -5,6 +5,8 @@ import { fogP } from './atmosphere.js';
 const PI = Math.PI, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 /** Góc máy: yaw 0 = nhìn thẳng mặt, r = khoảng cách, y/z = điểm nhìn. */
 export const ANGLES = { three: { n: 'Chéo', yaw: -.75, pitch: .10, r: 5.2, y: 1.16, z: .12 }, side: { n: 'Bên hông', yaw: -PI / 2, pitch: .04, r: 5.4, y: 1.16, z: .1 }, front: { n: 'Trước', yaw: 0, pitch: .04, r: 5, y: 1.25, z: .3 }, back: { n: 'Sau', yaw: PI, pitch: .10, r: 5, y: 1.15, z: -.2 }, top: { n: 'Trên', yaw: -1.2, pitch: 1.05, r: 5.8, y: 1, z: .15 }, face: { n: 'Cận mặt', yaw: -.85, pitch: .03, r: 2.3, y: 1.92, z: 1.35 } };
+/** Góc phụ cho các thẻ chỉnh sửa, không hiện trong danh sách góc máy. */
+export const CLOSE = { legs: { yaw: -1.0, pitch: .10, r: 3.0, y: .48, z: .05 }, mane: { yaw: -1.15, pitch: .16, r: 3.0, y: 1.9, z: .95 } };
 export const POSES = { idle: ['Đứng', 0], walk: ['Đi bước', 1.7], trot: ['Chạy kiệu', 4], gallop: ['Phi', 15.5] };
 export const RATIOS = { wide: ['Ngang 16:9', 1280, 720], tall: ['Dọc 9:16', 720, 1280], box: ['Vuông', 1080, 1080] };
 export const LUX = .88, CLIP = 12;                                             // giây
@@ -45,7 +47,7 @@ export function createStudio(W) {
     get on() { return on; }, get pose() { return pose; }, get busy() { return !!clip; },
     enter(i) { if (!on) { on = true; scene.add(horses.group); post.scene = scene; keep = { rays: pp.rays, warm: pp.warm, vignette: pp.vignette, grain: pp.grain, exposure: pp.exposure, bloom: pp.bloom }; z = 0; } if (me !== i) { me = i; horses.horses.forEach((h, k) => { h.root.visible = k === i; }); horses.settle(); } post.cut(); },
     leave() { if (!on) return; on = false; me = -1; clip = null; W.scene.add(horses.group); post.scene = null; Object.assign(pp, keep); horses.horses.forEach((h) => { h.root.visible = true; }); fogP[3] = 1; horses.settle(); post.cut(); },
-    angle(k) { if (k === 'spin') { spin = true; idle = 0; return; } spin = false; Object.assign(to, ANGLES[k]); while (to.yaw - cam.yaw > PI) to.yaw -= 2 * PI; while (to.yaw - cam.yaw < -PI) to.yaw += 2 * PI; },
+    angle(k) { if (k === 'spin') { spin = true; idle = 0; return; } spin = false; Object.assign(to, ANGLES[k] || CLOSE[k]); while (to.yaw - cam.yaw > PI) to.yaw -= 2 * PI; while (to.yaw - cam.yaw < -PI) to.yaw += 2 * PI; },
     setPose(k) { pose = k; }, view(a) { Object.assign(cam, a); Object.assign(to, a); post.cut(); }, drag(dx, dy) { to.yaw -= dx * .008; to.pitch = clamp(to.pitch + dy * .005, -.12, 1.4); idle = 2; }, zoom(k) { to.r = clamp(to.r * k, 1.1, 10); },
     /** Quay một đoạn: hàm trả về tiến độ 0..1 qua onTick, xong thì gọi done. */
     record(onTick, done) { clip = { t: 0, k: -1, onTick, done }; },
