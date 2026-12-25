@@ -81,10 +81,10 @@ function* synth(sr) {
     const len = [.85, 1.05, 1.25][v], f0 = [430, 300, 205][v], n = N(len), x = new Float32Array(n), br = white(n, r), tr = [10.5, 9, 7.5][v]; let p = 0, q = 0;
     for (let i = 0; i < n; i++) {
       const t = i / sr, u = t / len, on = Math.min(1, Math.max(0, (t - .07) / .10)); q += tr * (1 + .12 * Math.sin(t * 13 + v)) / sr; const w = Math.sin(TAU * q);
-      p += f0 * (.90 + .22 * Math.sin(Math.PI * Math.min(1, u * 1.35)) - .14 * u + .045 * on * w) / sr; const s = p - Math.floor(p), g = s < .62 ? Math.sin(Math.PI * s / .62) ** 2 * (1 - .3 * s) : -.35 * Math.exp(-(s - .62) * 14);
+      p += f0 * (.90 + .22 * Math.sin(Math.PI * Math.min(1, u * 1.35)) - .14 * u + .045 * on * w) / sr; const s = p - Math.floor(p), g = s < .62 ? (s / .62) ** 1.6 : -.35 * Math.exp(-(s - .62) * 14);
       x[i] = (g + .10 * br[i]) * (1 - on * .42 * (1 - w)) * Math.min(1, t / .035) * Math.min(1, (len - t) / .16) ** 1.5;
     }
-    filt(x, 'hp', 180, .7, sr); const k = [1.18, 1, .86][v], y = new Float32Array(n); for (const [f, bw, a] of [[640, 6, 1], [1750, 8, .75], [2650, 9, .42], [3900, 8, .16]]) add(y, filt(x.slice(), 'bp', f * k, bw, sr), a); add(y, filt(x.slice(), 'lp', 900, .7, sr), .22); B['be' + v] = tail(norm(y), sr, .05);
+    filt(x, 'hp', 180, .7, sr); const k = [1.18, 1, .86][v], y = new Float32Array(n); for (const [f, bw, a] of [[640, 5, .8], [1750, 6, 1.5], [2650, 7, 1.2], [3900, 7, .5]]) add(y, filt(x.slice(), 'bp', f * k, bw, sr), a); add(y, filt(x.slice(), 'lp', 900, .7, sr), .12); B['be' + v] = tail(norm(y), sr, .05);
   }
   { const x = env(pink(N(.36), r), (t) => Math.sin(Math.PI * Math.min(1, t / .36)) ** 1.6, sr); filt(filt(x, 'bp', 780, .8, sr), 'lp', 2600, .7, sr); B.breath = norm(x); }
   { const x = white(N(1.5), r); sweep(x, (t) => 240 + 1900 * Math.exp(-Math.pow((t - .55) / .3, 2)), 1.3, sr, 1); env(x, (t) => Math.exp(-Math.pow((t - .6) / (t < .6 ? .24 : .34), 2)), sr); B.whoosh = tail(norm(x), sr, .2); }
