@@ -267,7 +267,7 @@ export async function renderIntroScore(durationSec, cues = [], sampleRate = 4800
       case 'title': R.hit(t, 1.15 * g); R.play('bell', t, { g: .3 * g, wet: .6 }); R.chord(t, D - t, 0, false, .75, 1.3); R.horns(t + .01, 4, [0, 4, 7], .7); R.m('choir', t, { g: .34, dur: D - t, atk: .15, rel: 1.6, wet: .7 }); [[.9, 7, -2], [1.5, 12, 0], [2.1, 16, -2], [3.1, 14, 0], [3.7, 12, 0]].forEach(([q, s, b]) => { if (t + q < D - .8) R.dan(t + q, s, .4, 3, b); }); if (D - t > 3.4) R.m('taiko', t + 2.1, { g: .3, wet: .5 }); break;
       case 'fire': { const d = c.dur ?? 3; R.play('fire', t, { g: .3 * g, dur: d, atk: .25, rel: Math.min(1, d * .4) }); R.play('flame', t, { g: .45 * g }); break; }
       case 'crowd': { const d = c.dur ?? 4; R.play('crowd', t, { g: .34 * g, dur: d, atk: .6, rel: d * .5, wet: .3 }); break; }
-      case 'silence': cut(t, .0001, .02); cut(c.dur ? t + c.dur : nx, 1, .004); break;
+      case 'silence': { const p = c.music ? R.music.gain : R.out.gain, v = c.music ? .7 : 1; p.setValueAtTime(v, t); p.setTargetAtTime(.0001, t, c.music ? .05 : .02); p.setTargetAtTime(v, c.dur ? t + c.dur : nx, .004); break; }
     }
   });
   const end = D - Math.min(1.6, D * .1); R.out.gain.setTargetAtTime(0, end, .45);

@@ -87,9 +87,9 @@ export function createPost(renderer, scene, camera, ctx = {}) {
   function free() { rtS?.depthTexture?.dispose(); for (const r of [rtS, rtF, rtAO, ...rtR, ...mips]) r?.dispose(); rtF = rtAO = null; rtR = []; mips = []; }
   function alloc() {
     free(); const d = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; rtS = hf(W, H, { depthBuffer: true, depthTexture: d, samples: [2, 4, 4, 8][q] });
-    if (q >= 2) rtAO = hf(W / 2, H / 2, { type: THREE.UnsignedByteType, format: THREE.RedFormat }); if (q >= 3) rtF = hf(W, H); if (q >= 1) rtR = [hf(W / 4, H / 4), hf(W / 4, H / 4)];
+    if (q >= 2) rtAO = hf(W / 2, H / 2, { type: THREE.UnsignedByteType, format: THREE.RedFormat }); if (q >= 3 || ctx.film) rtF = hf(W, H); if (q >= 1) rtR = [hf(W / 4, H / 4), hf(W / 4, H / 4)];
     const n = q === 0 ? 4 : q === 1 ? 5 : 6; for (let i = 0, w = W / 2, h = H / 2; i < n && h > 4; i++, w /= 2, h /= 2) mips.push(hf(w, h)); uRes.value.set(W, H); uAsp.value = W / H;
-    const D = M.comp.defines, set = (k, on, v = '') => { if (on) D[k] = v; else delete D[k]; }; D.TAPS = [1, 6, 8, 18][q]; set('RAYS', q >= 1); set('USE_AO', q >= 2); set('CA3', q >= 1); set('LENS', q >= 3); M.comp.needsUpdate = true; M.ao.defines.N = q >= 3 ? 20 : 10; M.ao.needsUpdate = true; hist = false;
+    const D = M.comp.defines, set = (k, on, v = '') => { if (on) D[k] = v; else delete D[k]; }; D.TAPS = ctx.film ? 18 : [1, 6, 8, 18][q]; set('RAYS', q >= 1); set('USE_AO', q >= 2); set('CA3', q >= 1); set('LENS', q >= 3); M.comp.needsUpdate = true; M.ao.defines.N = q >= 3 ? 20 : 10; M.ao.needsUpdate = true; hist = false;
   }
   const pass = (m, rt) => { mesh.material = m; renderer.setRenderTarget(rt); renderer.render(qs, qc); };
   let hist = false, expo = 1; const pv = new THREE.Matrix4(), vp = new THREE.Matrix4(), s3 = new THREE.Vector3(), s4 = new THREE.Vector4(), info = { calls: 0, triangles: 0 }; let cutFlag = false;

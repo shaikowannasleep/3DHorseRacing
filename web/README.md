@@ -1,26 +1,8 @@
-# VÓ BÃO
+# VÓ BÃO: mã nguồn
 
-Bản remix three.js của 3DHorseRacing, chạy ngay trên trình duyệt (máy tính và điện thoại).
+Phần kỹ thuật của bản remix three.js. Giới thiệu, ảnh và cách chơi ở [README gốc](../README.md). Chơi ngay: https://shaikowannasleep.github.io/3DHorseRacing/
 
-**Xem ngay:** mở `dist/index.html`. File này tự chứa mọi thứ, không cần mạng hay cài đặt.
-
-## Cách xem
-Ngựa tự đua như bản Unity gốc: 12 con, 2.000 m, tất cả đều về đích. Bạn là khán giả.
-
-- **Chọn ngựa để theo:** bấm tên trên bảng xếp hạng.
-- **Góc máy:** tự động như truyền hình, theo sau, bên hông, trên cao, móng ngựa, tự do (kéo để xoay, lăn hoặc chụm để lại gần).
-- **Thời tiết, gió, giờ:** đổi được ngay giữa cuộc đua và làm ngựa chạy khác đi.
-- **Tốc độ:** dừng hình, ¼×, 1×, 2×, 4×.
-- **Trang trí ngựa:** yên, chăn, áo choàng, dây cương, lông vũ, chuông, khăn, vòng hoa, bờm, hoa văn vẽ, băng chân, màu đội. Mỗi con nhớ bộ đồ riêng.
-
-| Phím | Việc |
-|---|---|
-| 1 đến 6 | Góc máy |
-| ↑ / ↓ | Chuyển sang con phía trước / phía sau |
-| Space | Dừng hình / chạy tiếp |
-| , / . | Chậm lại / nhanh lên |
-| T | Bảng thời tiết |
-| R / Esc | Cuộc đua mới / menu |
+`dist/index.html` tự chứa mọi thứ, mở bằng trình duyệt là chạy, không cần mạng.
 
 ## Vật lý
 `native/race.cpp` tính 120 bước mỗi giây. Lực đẩy của ngựa chống lại sức cản gió (có núp gió), lực níu của bùn và dốc; độ bám quyết định sức đẩy tối đa và lúc nào trượt chân. Ngựa va nhau theo khối lượng, bùn bám dần lên thân, sức bền cạn thì chậm lại. Mỗi 100 m đổi phong độ ngẫu nhiên và 200 m cuối là nước rút, giữ từ bản Unity.
@@ -41,14 +23,35 @@ Ngựa tự đua như bản Unity gốc: 12 con, 2.000 m, tất cả đều về
 | `src/studio.js`, `src/photo.js` | Phòng chụp bản vẽ, quay video; máy ảnh tự do dùng được cả giữa cuộc đua (phím P) |
 | `src/world.js`, `src/atmosphere.js`, `src/fx.js`, `src/prints.js` | Thời tiết, gió, trời, bụi, bùn, mưa, dấu móng |
 | `src/cameras.js`, `src/main.js`, `src/ui.js` | Góc máy, vòng lặp, giao diện khán giả |
-| `src/director.js` | Phim intro chạy trong game |
+| `src/director.js` | Phim intro "Sét gọi ngựa": bảng cảnh, diễn viên, máy quay, phụ đề và điểm nhạc; chạy trực tiếp trong game và dùng để quay video |
 | `models/` | Chuồng trại, khán đài, cổng, cầu, Đài Lửa và đồ trang trí dựng bằng [sculta](https://github.com/wrong-nebula/sculta) |
 | `tools/` | Chuyển đúng lưới, 66 xương và animation từ FBX/.anim của Unity sang GLB, đóng gói một file HTML, chụp hình |
 
 ```bash
 npm install
-npm run build     # -> dist/index.html
+npm run build                             # -> dist/index.html
 ```
+
+## Quay lại intro
+Điểm cắt nằm trong `CUTS`, nhạc trong `CUES` của `src/director.js`, tất cả bám ô nhịp 0,75 giây. Mỗi lệnh `shots` là một tiến trình, chạy song song được; ba cảnh `ring,chest,open` phải đi cùng nhau.
+
+```bash
+npm run build
+node tools/film.mjs shots out 1920 804 2 valley:ring,chest,open
+node tools/film.mjs shots out 1920 804 2 beach:black,unicorn,ink,pack      # tương tự cho các cảnh còn lại
+node tools/film.mjs score score.wav
+ffmpeg -framerate 30 -i out/%05d.jpg -i score.wav -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 256k -shortest intro.mp4
+```
+
+## Đưa lên GitHub Pages
+Trang web là nhánh `gh-pages`. Sau khi build:
+
+```bash
+git worktree add ../../vo-bao-pages gh-pages
+node tools/pages.mjs ../../vo-bao-pages   # chép game, ảnh xem trước, biểu tượng từ site/
+cd ../../vo-bao-pages && git add -A && git commit -m "Cập nhật trang chơi" && git push
+```
+
 Ngựa và yên là model của gói *Stylized Low Poly Animated Horse Pack* (Imitation Studios) đã có sẵn trong `Assets/`. Phông chữ: Big Shoulders, Barlow Condensed (OFL).
 
 ## Bản đồ và mặt đường

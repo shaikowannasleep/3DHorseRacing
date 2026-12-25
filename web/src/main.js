@@ -88,9 +88,10 @@ function inkBy(k, x, y, o) {
 
 // ---------- rương gacha
 const owned = () => `${Object.keys(bag).length}/${PRIZES.length}`, chestUI = (s) => ui.gacha(s, chests, owned());
+const chestOf = () => createGacha(W, { audio, onStrike: (k, t, up, n) => ui.level(t, n - k), onOpen: () => ui.level(gacha.level, 0), onReveal: (L, best) => { chestUI('show'); if (L.length > 1) ui.ten(L); card = L.indexOf(best); ui.won(best, bag[idOf(best)], L.length > 1 ? card : -1); }, onThumb: (i, cv) => ui.face(i, cv) });
 async function chest() {
   if (mode !== 'stable' && mode !== 'title') return; home = mode; mode = 'wait'; audio.unlock(); stopScore?.(); stopScore = null; audio.pause(false); audio.music('title');
-  gacha ??= await createGacha(W, { audio, onStrike: (k, t, up, n) => ui.level(t, n - k), onOpen: () => ui.level(gacha.level, 0), onReveal: (L, best) => { chestUI('show'); if (L.length > 1) ui.ten(L); card = L.indexOf(best); ui.won(best, bag[idOf(best)], L.length > 1 ? card : -1); }, onThumb: (i, cv) => ui.face(i, cv) });
+  gacha ??= await chestOf();
   studio?.leave(); W.sim.follow(fav); gacha.enter(fav, wearOf(fav)); mode = 'gacha'; chestUI('idle'); last = performance.now();
 }
 function unchest() { if (mode !== 'gacha') return; gacha.leave(); if (home === 'title') title(); else stable(); }
@@ -170,17 +171,18 @@ function finish() {
 // ---------- phim intro chạy trực tiếp trong game
 let score = null;
 async function playIntro() {
-  audio.unlock(); if (W.map !== 'valley') await changeMap('valley', true); ui.hideAll(); ui.intro(); mode = 'wait'; W.post.params.fade = 1; W.render(.016);
+  audio.unlock(); ui.hideAll(); ui.intro(); mode = 'wait'; W.post.params.fade = 1; W.render(.016);
   try { score ??= await renderIntroScore(DURATION, CUES); } catch { score = null; }
-  if (mode !== 'wait') return; audio.music('intro'); director ??= createDirector(W); director.start(); introT = 0; mode = 'intro'; last = performance.now(); if (score) stopScore = audio.playBuffer(score, 0);
+  if (mode !== 'wait') return; audio.music('intro'); director ??= createDirector(W, gacha ??= await chestOf(), undress); director.start(); introT = 0; mode = 'intro'; last = performance.now(); if (score) stopScore = audio.playBuffer(score, 0);
 }
-function endIntro() { director?.stop(); if (homeMap !== W.map) { mode = 'wait'; changeMap(homeMap); } else title(); }
+const undress = () => { for (let i = 0; i < 12; i++) { W.horses.horses[i].wear = null; W.horses.wear(i, wearOf(i)); } };
+function endIntro() { if (mode === 'intro') director.stop(); title(); }
 
 // ---------- vòng lặp
 let last = 0;
 function step(dt) {
   if (mode !== 'pause' && mode !== 'load' && mode !== 'wait') pace.on(mode === 'stable' || mode === 'gacha' || (mode === 'photo' && from === 'stable') ? 'still' : 'race');
-  if (mode === 'intro') { introT += dt; if (introT >= DURATION) { endIntro(); return; } director.frame(introT, dt); W.render(dt); return; }
+  if (mode === 'intro') { introT += dt; if (introT >= DURATION) { endIntro(); return; } director.frame(introT, dt); return; }
   if (mode === 'stable') return stableTick(dt); if (mode === 'photo') return photoTick(dt); if (mode === 'gacha') { if (gacha.state === 'show') gacha.stage(ui.stageOf()); return gacha.tick(dt); }
   if (mode === 'pause' || mode === 'load' || mode === 'wait') return;
   let sdt = dt; if (mode === 'title') titleTick(dt); else if (mode === 'res') { W.sim.step(dt); W.sim.drain(); W.pose(dt); cams.update(dt, W.sim.player, cams.view === 'free' ? '' : 'tower'); } else sdt = raceTick(dt);
@@ -196,7 +198,7 @@ function loop(now) { requestAnimationFrame(loop); const ms = now - last; last = 
     if (!FILM) ui.loading(.02, 'Đang thả ngựa ra đồng cỏ.');
     const sq = ui.settings.quality; auto = sq === 'auto' || sq === undefined; const q = FILM ? +(Q.get('q') ?? 3) : Q.has('q') ? +Q.get('q') : auto ? autoQ() : +sq; if (Q.has('q')) auto = false;
     W = await createWorld($('gl'), q, (p) => FILM || ui.loading(p), FILM ? Q.get('map') ?? 'valley' : Q.get('map') ?? homeMap); cams = createCameras(W); pace.quality(q);
-    if (FILM) { ui.hideAll(); $('ui').style.display = 'none'; director = createDirector(W); window.film = director; window.W = W; window.READY = true; return; }
+    if (FILM) { W.ctx.film = true; ui.hideAll(); $('ui').style.display = 'none'; director = createDirector(W, gacha = await createGacha(W, {})); window.film = director; window.W = W; window.G = gacha; window.score = async () => renderIntroScore(DURATION, CUES); window.READY = true; return; }
     for (const i in looks) W.horses.wear(+i, wearOf(+i)); for (const k in env) ui.mark(k, env[k]); ui.mark('map', W.map); ui.mark('view', 'auto'); ui.mark('rate', 1); ui.follow(fav);
     audio.mute(!!ui.settings.mute); resize(); addEventListener('resize', resize);
     title(); ui.loading(.96); titleTick(.016); W.update(.016); W.render(.016); await audio.prepare(); ui.loading(1);
