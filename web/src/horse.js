@@ -1,6 +1,7 @@
 // Mười hai con ngựa đua, đúng lưới + xương + clip của bản Unity (tools/convert_horse.mjs). Không kỵ sĩ.
 // Mỗi khung: trộn clip -> ma trận xương -> xoay thêm (cổ, tai, đuôi, nghiêng thân) -> khoá móng xuống đất -> ghi thẳng vào texture xương.
 import * as THREE from 'three';
+import { bakeGaits } from './goat/gaits.js';
 import horseBytes from '../public/models/horse.glb';
 import { refine } from './smooth.js';
 import { createSurface } from './surface.js';
@@ -144,7 +145,7 @@ const COAT_MAIN = `
  float near = clamp( .0011 / length( fwidth( p ) ), 0., 1. ); float fb = fur.g * .6 + fur2.g * .4; fb = mix( fb, .5, gBare ); col *= 1. + .30 * ( fb - .5 ) * mix( .4, 1., near ); float hgt = brH + fb * .00042 * near + mus * .0045 + inkA * uInkFx.w * step( .5, isHead ) * .0024;
  col *= 1. + .12 * mus;
  // da mỏng: mạch máu ở mặt, vai, bụng, đùi trong
- float vz = max( isHead * smoothstep( .18, .24, h.y ) * smoothstep( .50, .42, h.y ), smoothstep( .75, .95, p.y ) * smoothstep( 1.35, 1.1, p.y ) ) * ( 1. - uP.z * .5 ); { float vf = isHead > .5 ? 2.2 : 1.3; vec3 vp = p + .13, vx = dFdx( p ), vy = dFdy( p ); float v0 = tri( vp, vf ).a, vk = mix( .0008, .00022, isHead ) * vz * uP.y * smoothstep( .42, .6, n1.r + n2.r * .15 ) ; gDh = vec2( tri( vp + vx, vf ).a - v0, tri( vp + vy, vf ).a - v0 ) * vk; }
+ float vz = max( isHead * smoothstep( .18, .24, h.y ) * smoothstep( .50, .42, h.y ), smoothstep( .75, .95, p.y ) * smoothstep( 1.35, 1.1, p.y ) ) * ( 1. - uP.z * .5 ) * .25; { float vf = isHead > .5 ? 2.2 : 1.3; vec3 vp = p + .13, vx = dFdx( p ), vy = dFdy( p ); float v0 = tri( vp, vf ).a, vk = mix( .0008, .00022, isHead ) * vz * uP.y * smoothstep( .42, .6, n1.r + n2.r * .15 ) ; gDh = vec2( tri( vp + vx, vf ).a - v0, tri( vp + vy, vf ).a - v0 ) * vk; }
  // sườn thấp thoáng
  hgt += sin( ( p.z + p.y * .22 ) * 92. ) * .00022 * smoothstep( -.34, -.12, p.z ) * smoothstep( .30, .10, p.z ) * smoothstep( 1.02, 1.16, p.y ) * smoothstep( 1.50, 1.34, p.y ) * smoothstep( .3, .7, abs( rn.x ) );
  // lỗ mũi, trong tai, miệng
@@ -282,7 +283,7 @@ function goatTail(S, bones, k) {
 }
 
 /** Độ dài một sải (m) theo tốc độ. Trùng với strideLen trong native/race.cpp. */
-export const strideLen = (v) => Math.min(7.6, 1.3 + .32 * v);
+export const strideLen = (v) => Math.min(6.2, 1.1 + .27 * v);
 const GAITS = ['walk', 'trot', 'canter', 'gallop', 'gallopHarsh'], NT = 96, FEET = ['Rear_HoofL', 'Rear_HoofR', 'Front_HoofL', 'Front_HoofR'];
 const wrap = (x) => x - Math.floor(x + .5);
 
@@ -359,6 +360,8 @@ export async function create(ctx) {
   const xf = (H, b, l, o, k) => { const { M } = H, m = b * 12; for (let r = 0; r < 3; r++) o[k + r] = M[m + r * 4] * l[0] + M[m + r * 4 + 1] * l[1] + M[m + r * 4 + 2] * l[2] + M[m + r * 4 + 3]; };
 
   for (const H of horses) shapeTo(H, SHAPE);
+  // mọi nước chạy và thế đứng của ngựa thay bằng của dê; chồm, giật mình, bật nhảy vẫn dùng clip gốc
+  Object.assign(clips, bakeGaits({ NB, ix, PAR, begin, sample, fk, spinX, spinZ: spinZ0, SUB, H: horses[0], idle: clips.idle }, Object.fromEntries(Object.entries(clips).map(([k, c]) => [k, c.dur]))));
   // ---------- chân: điểm đế móng lấy từ lưới gốc
   const LEGS = FEET.map((n) => { const b = ix[n], s = n.slice(-1), fr0 = n[0] === 'F', own = []; for (let i = 0; i < cnt; i++) for (let e = 0; e < 4; e++) if (J0[i * 4 + e] === b && W0[i * 4 + e] > .5 && P0[i * 3 + 1] < .03) own.push(i);
     const pick = (f) => own.reduce((a, c) => (f(c) > f(a) ? c : a)), z = (i) => P0[i * 3 + 2], x = (i) => P0[i * 3], pts = [pick(z), pick((i) => -z(i)), pick(x), pick((i) => -x(i))].map((i) => LOC(b, [P0[i * 3], P0[i * 3 + 1], P0[i * 3 + 2]]));
@@ -371,12 +374,12 @@ export async function create(ctx) {
   const PH = {}; for (const g of GAITS) PH[g] = fr(foot[g][0].pm - foot.gallop[0].pm);
   const tab = (a, p) => { const f = fr(p) * NT, i = f | 0, t = f - i; return a[i % NT] * (1 - t) + a[(i + 1) % NT] * t; };
   /** Đích của móng k trong nước g tại pha p, sải dài L: lúc chống đất thì lùi đúng bằng tốc độ chạy (không trượt), lúc vung thì nối mượt. */
-  const REACH = [.60, .60, .52, .52], tgt = [0, 0, 0]; function hoofTarget(g, k, p, L) {
+  const REACH = [.52, .52, .44, .44], tgt = [0, 0, 0]; function hoofTarget(g, k, p, L) {
     const q = foot[g][k], h = Math.min(q.hw, REACH[k] / L), u = wrap(p - q.pm), zc = tab(q.z, q.pm); if (Math.abs(u) <= h) { tgt[0] = zc - L * u; tgt[1] = 0; tgt[2] = 1; return; }
     const s = (u > 0 ? u - h : u + 1 - h) / (1 - 2 * h), e = s * s * (3 - 2 * s), c0 = zc - L * h - tab(q.z, q.pm + h), c1 = zc + L * h - tab(q.z, q.pm - h), y0 = tab(q.y, q.pm + h), y1 = tab(q.y, q.pm - h); tgt[0] = tab(q.z, p) + mix(c0, c1, e); tgt[1] = Math.max(tab(q.y, p) - mix(y0, y1, e), .07 * Math.sin(Math.PI * s)); tgt[2] = 0; }
   /** Đưa đế móng tới (y, z) bằng cách gập hai đoạn chân trong mặt phẳng dọc, giữ nguyên hướng móng. */
   function reach(H, l, dy, dz) { const { M } = H, A = l.top * 12, K = l.mid * 12, E = l.hoof * 12, ay = M[A + 7], az = M[A + 11], ky = M[K + 7], kz = M[K + 11], ey = M[E + 7], ez = M[E + 11], d1 = Math.hypot(ky - ay, kz - az), d2 = Math.hypot(ey - ky, ez - kz); let ty = ey + dy - ay, tz = ez + dz - az, D = Math.hypot(ty, tz); const mxD = (d1 + d2) * .998, mnD = Math.abs(d1 - d2) * 1.02 + .02; if (D > mxD || D < mnD) { const c = cl(D, mnD, mxD) / D; ty *= c; tz *= c; D *= c; }
-    const ph = wrap((Math.atan2(ez - kz, ey - ky) - Math.atan2(az - kz, ay - ky)) / 6.283185307) * 6.283185307, pn = Math.acos(cl((d1 * d1 + d2 * d2 - D * D) / (2 * d1 * d2), -1, 1)) * (ph < 0 ? -1 : 1), aK = pn - ph; spinX(H, l.mid, aK); const aA = Math.atan2(tz, ty) - Math.atan2(M[E + 11] - az, M[E + 7] - ay); spinX(H, l.top, aA); spinX(H, l.hoof, -(aK + aA)); }
+    const sg = l.fore ? -1 : 1, ph = sg * fr(sg * (Math.atan2(ez - kz, ey - ky) - Math.atan2(az - kz, ay - ky)) / 6.283185307) * 6.283185307, pn = Math.acos(cl((d1 * d1 + d2 * d2 - D * D) / (2 * d1 * d2), -1, 1)) * sg, aK = pn - ph; spinX(H, l.mid, aK); const aA = Math.atan2(tz, ty) - Math.atan2(M[E + 11] - az, M[E + 7] - ay); spinX(H, l.top, aA); spinX(H, l.hoof, -(aK + aA)); }
 
   const flush = (H) => { const O = H.skel.boneMatrices, { M, ibm: IBM } = H; for (let b = 0; b < NB; b++) { const m = b * 12, o = b * 16; for (let c = 0; c < 4; c++) { const i = o + c * 4, x = IBM[i], y = IBM[i + 1], z = IBM[i + 2], w = IBM[i + 3]; for (let r = 0; r < 3; r++) O[i + r] = M[m + r * 4] * x + M[m + r * 4 + 1] * y + M[m + r * 4 + 2] * z + M[m + r * 4 + 3] * w; O[i + 3] = w; } } H.skel.boneTexture.needsUpdate = true; };
   // jump: bỏ độ bay lên có sẵn của clip vì lõi vật lý đã lo độ cao
@@ -395,11 +398,11 @@ export async function create(ctx) {
     // thân: nghiêng theo hướng lách, chúc xuống khi vấp, ngóc lên khi tăng tốc gắt
     const bu = H.burst, run = sm(8, 14, vS), st = H.stum, acc = cl(H.acc / 6, -1, 1); spinX(H, ORG, st * .10 - acc * .035 * (1 - st), 1.1, 0); if (st > .01) { const { M } = H; for (const b of SUB[ORG]) M[b * 12 + 7] -= .07 * st; } spinZ0(H, ORG, H.roll);
     // cổ vươn khi nước rút, đầu bù lại để vẫn nhìn thẳng; cổ ngả theo hướng chạy, liếc con bên cạnh
-    const idl = 1 - sm(.1, .8, vS), nd = idl * (.05 * Math.sin(t * .5 + H.i) + .05 * Math.sin(t * .23 + H.i * 2)); const hi = .36 - run * .10 - bu * .06; spinX(H, ix.Neck_Back, bu * .10 + st * .26 + run * .03 + nd - hi * .6); spinX(H, ix.Neck_Middle, bu * .05 + st * .12 - hi * .4); spinX(H, ix.Head, hi * .8 - bu * .10 - st * .18 - run * .02);   // dê ngẩng cổ cao hơn ngựa
+    const idl = 1 - sm(.1, .8, vS), nd = idl * (.05 * Math.sin(t * .5 + H.i) + .05 * Math.sin(t * .23 + H.i * 2)); const hi = .36 - run * .10 - bu * .06; spinX(H, ix.Neck_Back, bu * .10 + st * .26 + run * .03 + nd - hi * .6); spinX(H, ix.Neck_Middle, bu * .05 + st * .12 - hi * .4); spinX(H, ix.Head, hi * .5 - bu * .10 - st * .18 - run * .02);   // dê ngẩng cổ cao hơn ngựa
     const yaw = H.turn * .5 + H.look; spinY(H, ix.Neck_Back, yaw * .3); spinY(H, ix.Neck_Upper, yaw * .3); spinY(H, ix.Head, yaw * .4);
-    const er = bu * .55 + st * .5 - H.air * .3 + U.uStorm.value * .15; spinX(H, ix.EarBaseL, -er + .16 * Math.max(0, Math.sin(t * .7 + H.i)) * Math.sin(t * 5.1 + H.i)); spinX(H, ix.EarBaseR, -er + .16 * Math.max(0, Math.sin(t * .53 + H.i * 3)) * Math.sin(t * 4.3 + H.i)); spinX(H, ix.Jaw, H.jaw * .10);
-    // đuôi: lò xo hai trục nối vào ba khớp
-    const [tx, , ty] = H.tail; spinX(H, ix.Tail_Base, tx * .5); spinX(H, ix.Tail002, tx * .35); spinX(H, ix.Tail004, tx * .35); spinY(H, ix.Tail_Base, ty * .4); spinY(H, ix.Tail002, ty * .4); spinY(H, ix.Tail004, ty * .5);
+    const er = bu * .55 + st * .5 - H.air * .3 + U.uStorm.value * .15; spinX(H, ix.EarBaseL, -er + .16 * Math.max(0, Math.sin(t * .7 + H.i)) * Math.sin(t * 5.1 + H.i)); spinX(H, ix.EarBaseR, -er + .16 * Math.max(0, Math.sin(t * .53 + H.i * 3)) * Math.sin(t * 4.3 + H.i)); const chew = idl * sm(-.2, .3, Math.sin(t * .31 + H.i * 1.7)); spinX(H, ix.Jaw, H.jaw * .10 + chew * .038 * (1 - Math.cos(t * 9 + H.i))); spinY(H, ix.Jaw, chew * .07 * Math.sin(t * 9 + H.i));   // nhai lại: hàm đưa vòng sang ngang
+    // đuôi: lò xo hai trục; đứng yên thì chốc chốc vẫy tít, phi thì vểnh lên
+    const wag = idl * Math.max(0, Math.sin(t * .8 + H.i * 2.3)) ** 3, tx = H.tail[0] + run * .30, ty = H.tail[2] + wag * .9 * Math.sin(t * 19); spinX(H, ix.Tail_Base, tx); spinY(H, ix.Tail_Base, ty * .8);
     // khoá móng
     const plant = (1 - aw) * (fw > .5 ? 0 : 1); for (let k = 0; k < 4; k++) { const l = LEGS[k]; sole(H, l); let y = tv[3], z = tv[4], dy = 0, dz = 0, on = 0;
       if (plant > .01) { let zt = 0, yt = 0, w = 0; for (let i = 0; i < 6; i++) { const [g, gw] = GW[i]; if (gw < .002) continue; if (i) hoofTarget(g, k, fr(ph + PH[g]), L); else { tgt[0] = foot.idle[k].z[(fr(H.idle / clips.idle.dur) * NT) | 0]; tgt[1] = 0; tgt[2] = 1; } zt += tgt[0] * gw; yt += tgt[1] * gw; on += tgt[2] * gw; w += gw; } dz = (zt / w - z) * plant; dy = (yt / w - y) * plant; on /= w; }
@@ -428,8 +431,8 @@ export async function create(ctx) {
     w.fit = hairFit(w); H.styN = !bald(false, w.mane || 0) && !w.fit.noMane; H.styT = !bald(true, w.hair || 0) && !w.fit.noTop;
     const inked = ink.get(w.paint, w.sticker, w.ink || null, w.free, w.rev), V4 = (n, hex, q) => { const c = new THREE.Color(hex ?? 0); u[n].value.set(c.r, c.g, c.b, q); }; u.uInk.value = inked?.map || ink.blank; u.uInkFx.value.set(...(inked?.fx || [0, 0, 0, 0])); ink.trim(new Set(all.map((x) => x.un.uInk.value))); u.uPaint.value.set(inked ? 1 : 0, w.wrap, H.styN ? 0 : 1);
     const hf = HOOF[(w.hoof || 0) - 1]?.[2]; if (hf) { V4('uHoofA', hf[0], hf[2] || 0); V4('uHoofB', hf[1], hf[3]); } else u.uHoofA.value.w = -1; const wr = WRAP[(w.wrap || 0) - 1]?.[2]; V4('uWrapA', wr ? wr[0] : w.a, wr?.[2] || 0); V4('uWrapB', wr ? wr[1] : w.b, 1);
-    const ey = EYE[(w.eye || 0) - 1]?.[2]; if (!ey && br?.eye) { V4('uEyeL', ...br.eye); V4('uEyeR', ...br.eye); } else if (ey) { V4('uEyeL', ey.l[0], ey.l[1]); V4('uEyeR', ey.r[0], ey.r[1]); } else u.uEyeL.value.w = u.uEyeR.value.w = -1; u.uHair.value = 1;
-    w.gp = goatLook(br, c, w); H.tack.geometry = decor.build(w); H.tack.visible = H.tack.geometry !== decor.empty; { const A = !w.armor, tv = A && w.top && TOP[w.top - 5]?.[2].cut === 'vest', ps = A && w.pants && PANTS[w.pants - 4]?.[2].cut === 'short'; u.uCloth.value.set(A && w.top && !tv ? 1 : 0, A && w.pants && !ps ? 1 : 0, tv ? 1 : 0, ps ? 1 : 0); } decor.trim(new Set(all.map((x) => x.tack.geometry))); restyle(H, H.lod || 0); H.sty.visible = H.styN; H.sty2.visible = H.styT;
+    const ey = EYE[(w.eye || 0) - 1]?.[2]; if (!ey && br?.eye) { V4('uEyeL', ...br.eye); V4('uEyeR', ...br.eye); } else if (ey) { V4('uEyeL', ey.l[0], ey.l[1]); V4('uEyeR', ey.r[0], ey.r[1]); } else u.uEyeL.value.w = u.uEyeR.value.w = -1; u.uHair.value = 0;
+    w.gp = goatLook(br, c, w); if (w.gp) { const m = dyeOf(w.mdye, c, br?.md), h = (v) => new THREE.Color(v.x, v.y, v.z).getHex(); w.gp.tc = w.mdye ? [h(m[1]), h(m[2])] : w.skin ? [w.gp.bc, w.gp.wc] : w.gp.fl ? w.gp.fc : [h(m[1]), h(m[2])]; } H.tack.geometry = decor.build(w); H.tack.visible = H.tack.geometry !== decor.empty; { const A = !w.armor, tv = A && w.top && TOP[w.top - 5]?.[2].cut === 'vest', ps = A && w.pants && PANTS[w.pants - 4]?.[2].cut === 'short'; u.uCloth.value.set(A && w.top && !tv ? 1 : 0, A && w.pants && !ps ? 1 : 0, tv ? 1 : 0, ps ? 1 : 0); } decor.trim(new Set(all.map((x) => x.tack.geometry))); restyle(H, H.lod || 0); H.sty.visible = H.styN; H.sty2.visible = H.styT;
     // thuốc nhuộm thay màu tóc mái, bờm gốc, đuôi, bím và sợi
     const T = dyeOf(w.dye, c, br?.md), M = dyeOf(w.mdye, c, br?.md); u.uDye.value.set(T[0], M[0]); u.uT0.value.copy(T[1]); u.uT1.value.copy(T[2]); u.uT2.value.copy(T[3]); u.uD0.value.copy(M[1]); u.uD1.value.copy(M[2]); u.uD2.value.copy(M[3]); u.uRoot.value.copy(M[1]); u.uTip.value.copy(M[2]); u.uK.value[5].copy(M[0] >= 3 && M[0] < 3.5 ? v3('#c0306a') : M[1]); u.uK.value[6].copy(M[0] === 3 ? v3('#3060c0') : M[2]);
     // màu da (lông) tự chọn: suy ra sẫm lưng, sáng bụng, sẫm chân từ một màu

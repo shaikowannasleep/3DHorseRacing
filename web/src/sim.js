@@ -5,8 +5,8 @@ const STEP = 1 / 120, STATE = ['stall', 'race', 'out', 'done'];
 const EV = [['POT', 'horse', 'speed'], ['SINK', 'horse', 'speed'], ['PAVE', 'horse'], ['STUMBLE', 'horse', 'obstacle'], ['SPLASH', 'horse', 'speed'], ['LEAD', 'horse', 'from'], ['GATE_SHUT', 'gate'], ['FINISH', 'horse', 'place', 'time'], ['SLIP', 'horse'], ['BUMP', 'horse', 'other', 'power'], ['SPLIT', 'gate', 'horse', 'time'], ['SPRINT', 'horse']];
 /** Nết chạy theo horse.persona. */
 export const PERSONAS = ['Lì lợm', 'Thích dẫn đầu', 'Để dành cho cuối', 'Chuyên núp gió', 'Bất chấp ổ gà', 'Nhát nước', 'Săn làn gió', 'Chạy đều', 'Bốc đồng', 'Lão luyện', 'Bền và hợp bùn', 'Hung hăng'];
-/** Pha sải lúc từng vó (sau trái, sau phải, trước trái, trước phải) chạm đất trong nước đại; đo từ clip gốc bằng tools/gait.mjs. */
-export const HOOF_PHASES = [.53, .68, .87, .03];
+/** Pha sải lúc từng vó (sau trái, sau phải, trước trái, trước phải) chạm đất trong nước đại; khớp với src/goat/gaits.js. */
+export const HOOF_PHASES = [.52, .57, .02, .08];
 
 export async function createSim(seed = 1) {
   const { instance } = await WebAssembly.instantiate(bytes, {}), X = instance.exports; X._initialize?.();

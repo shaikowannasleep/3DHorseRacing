@@ -79,7 +79,7 @@ constexpr int COLS = 22, HEAD = 16, EVMAX = 256;
 real outH[N * COLS], outG[HEAD], outEv[EVMAX * 5], outS[NG * 2 + MAXO * 6 + NPAVE * 2], outT[NT * 2]; int nEv;
 void emit(Ev t, real a = 0, real b = 0, real c = 0, real d = 0) { if (nEv < EVMAX) { real* e = outEv + 5 * nEv++; e[0] = t; e[1] = a; e[2] = b; e[3] = c; e[4] = d; } }
 
-inline real strideLen(real v) { return mn(7.6, 1.3 + 0.32 * v); }                    // m mỗi sải, trùng với src/horse.js
+inline real strideLen(real v) { return mn(6.2, 1.1 + 0.27 * v); }                    // m mỗi sải, trùng với src/horse.js
 inline real gaitOf(real v) { constexpr real b[5] = {0, 1.6, 4, 8, 14}; for (int i = 1; i < 5; i++) if (v < b[i]) return i - 1 + (v - b[i - 1]) / (b[i] - b[i - 1]); return 4; }
 inline bool isIn(const Obstacle& o, const Horse& h, real pad) { return ab(h.d - o.d) < o.w / 2 + pad; }
 inline real paved(real s) { for (auto& p : W.pv) if (s > p.a - 4 && s < p.b + 4) return smooth(p.a - 4, p.a + 4, s) * (1 - smooth(p.b - 4, p.b + 4, s)); return 0; }

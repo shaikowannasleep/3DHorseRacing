@@ -18,7 +18,7 @@ Phần kỹ thuật của bản remix three.js. Giới thiệu, ảnh và cách 
 | `src/gacha.js` | Rương Bão: 999 rương, tỉ lệ sáu bậc, cảnh gọi sét mở rương |
 | `src/showcase.js` | Bày từng món rời khỏi con dê trong rương: mũ, túi, móng, tóc, đồ trang điểm đứng riêng, tự canh vừa khung hình |
 | `src/breeds.js` | 72 giống dê có thật và 24 giống tưởng tượng: nước, bậc, màu lông GLSL, dáng, sừng, tai. Chỉ thêm vào cuối danh sách vì bản lưu ghi theo số thứ tự |
-| `src/goat/` | `warp.glsl` nắn thân ngựa gốc thành thân dê, chạy trong vertex shader cho da, quần áo, tóc và bóng đổ; `tools/build.mjs` dịch cùng file đó sang JS để dời khớp xương. `parts.js` dựng sừng, tai, râu, đuôi, lông dài |
+| `src/goat/` | `warp.glsl` nắn thân ngựa gốc thành thân dê, chạy trong vertex shader cho da, quần áo, tóc và bóng đổ; `tools/build.mjs` dịch cùng file đó sang JS để dời khớp xương. `gaits.js` sinh các nước chạy của dê (đi, kiệu, bật nhảy chụm chân) và thế đứng thay cho clip của ngựa. `parts.js` dựng sừng, tai, râu, đuôi, lông dài |
 | `src/pace.js` | Tự chỉnh độ nét theo máy: giữ nét khi đứng yên, hạ dần khi đua nếu máy yếu, nhận ra chế độ tiết kiệm pin 30 hình/giây |
 | `src/tailor.js`, `src/wardrobe.js` | Quần áo cắt từ da dê, mang cùng trọng số xương nên không hở khi chạy |
 | `src/studio.js`, `src/photo.js` | Phòng chụp bản vẽ, quay video; máy ảnh tự do dùng được cả giữa cuộc đua (phím P) |
